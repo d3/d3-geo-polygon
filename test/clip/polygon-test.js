@@ -252,3 +252,25 @@ it("clipPolygon without holes is unchanged", () => {
   // and a subject polygon strictly inside keeps its area
   assert.strictEqual(path.area({type: "Polygon", coordinates: [[[-10, -10], [-10, 10], [10, 10], [10, -10], [-10, -10]]]}), 400);
 });
+
+it("clipPolygon handles wrap-equivalent longitudes across outer and hole rings", () => {
+  const antimeridianOuter = [[135, 24], [135, 54], [190, 54], [190, 24], [135, 24]];
+  const wrappedHole = [[-175, 34], [-172, 34], [-172, 44], [-175, 44], [-175, 34]];
+  const polygon = {type: "Polygon", coordinates: [antimeridianOuter, wrappedHole]};
+  const path = geoPath(geoEquirectangular().scale(180 / Math.PI).translate([0, 0]).precision(0)
+    .preclip(geoClipPolygon(polygon)));
+  assert(Math.abs(path.area({type: "Sphere"}) - 1620) < 1e-9);
+  assert(Math.abs(path.area({type: "Polygon", coordinates: [[[130, 20], [130, 60], [195, 60], [195, 20], [130, 20]]]}) - 1620) < 1e-9);
+  assert.strictEqual(path({type: "Point", coordinates: [-173, 39]}), null);
+  assert.strictEqual(path({type: "Point", coordinates: [187, 39]}), null);
+  assert.notStrictEqual(path({type: "Point", coordinates: [-178, 39]}), null);
+  assert.notStrictEqual(path({type: "Point", coordinates: [182, 39]}), null);
+  const parallel = Array.from({length: 145}, (_, i) => [-180 + 2.5 * i, 39]);
+  assertPieces(clipLine(polygon, parallel), [[[-180, 39], [-175, 39]], [[-172, 39], [-170, 39]], [[135, 39], [180, 39]]]);
+  // negative-shifted outer with positive-shifted hole (normal CW outer, CCW hole)
+  const negativeOuter = [[-225, 24], [-225, 54], [-170, 54], [-170, 24], [-225, 24]];
+  const positiveHole = [[172, 34], [175, 34], [175, 44], [172, 44], [172, 34]];
+  const pathNeg = geoPath(geoEquirectangular().scale(180 / Math.PI).translate([0, 0]).precision(0)
+    .preclip(geoClipPolygon({type: "Polygon", coordinates: [negativeOuter, positiveHole]})));
+  assert(Math.abs(pathNeg.area({type: "Sphere"}) - 1620) < 1e-9);
+});
