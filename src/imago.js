@@ -67,22 +67,23 @@ export function imagoRaw(k) {
     return [halfPi - pow(R, 1 / k) * atan(sqrt(2) / cos(l)), l];
   }
 
-  function obliquifySphc(latF, lonF, pole) {
-    if (pole == null)
-      // null pole indicates that this procedure should be bypassed
-      return [latF, lonF];
+  // the latitude relative to a pole
+  function obliquifyLat(latF, lonF, pole) {
+    const lat0 = pole[0],
+      lon0 = pole[1];
 
+    return lat0 == halfPi
+      ? latF
+      : asin(sin(lat0) * sin(latF) + cos(lat0) * cos(latF) * cos(lon0 - lonF));
+  }
+
+  // the longitude relative to a pole, given the relative latitude lat1
+  function obliquifyLon(latF, lonF, lat1, pole) {
     const lat0 = pole[0],
       lon0 = pole[1],
       tht0 = pole[2];
 
-    let lat1, lon1;
-    if (lat0 == halfPi) lat1 = latF;
-    else
-      lat1 = asin(
-        sin(lat0) * sin(latF) + cos(lat0) * cos(latF) * cos(lon0 - lonF)
-      ); // relative latitude
-
+    let lon1;
     if (lat0 == halfPi)
       // accounts for all the 0/0 errors at the poles
       lon1 = lonF - lon0;
@@ -92,7 +93,7 @@ export function imagoRaw(k) {
         acos(
           (cos(lat0) * sin(latF) - sin(lat0) * cos(latF) * cos(lon0 - lonF)) /
             cos(lat1)
-        ) - pi; // relative longitude
+        ) - pi;
       if (isNaN(lon1)) {
         if (
           (cos(lon0 - lonF) >= 0 && latF < lat0) ||
@@ -104,9 +105,7 @@ export function imagoRaw(k) {
         // it's a plus-or-minus arccos.
         lon1 = -lon1;
     }
-    lon1 = lon1 - tht0;
-
-    return [lat1, lon1];
+    return lon1 - tht0;
   }
 
   function obliquifyPlnr(coords, pole) {
@@ -148,17 +147,16 @@ export function imagoRaw(k) {
       height = configuration.height;
     const numSym = configuration.sphereSym; //we're about to be using this variable a lot
     let latR = -Infinity;
-    let lonR = -Infinity;
     let centrum = null;
     for (const testCentrum of centrums) {
       //iterate through the centrums to see which goes here
-      const relCoords = obliquifySphc(lat, lon, testCentrum);
-      if (relCoords[0] > latR) {
-        latR = relCoords[0];
-        lonR = relCoords[1];
+      const lat1 = obliquifyLat(lat, lon, testCentrum);
+      if (lat1 > latR) {
+        latR = lat1;
         centrum = testCentrum;
       }
     }
+    const lonR = obliquifyLon(lat, lon, latR, centrum);
 
     const lonR0 =
       floor((lonR + pi / numSym) / ((2 * pi) / numSym)) * ((2 * pi) / numSym);
