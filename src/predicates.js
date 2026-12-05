@@ -2,7 +2,7 @@
 // Ties are broken by symbolic perturbation, so the tests never contradict each other.
 
 import {fsum} from "d3-array";
-import {cartesianCross, cartesianNormalize} from "./cartesian.js";
+import {cartesianCross, cartesianDot, cartesianNormalize} from "./cartesian.js";
 
 // Exact arithmetic: products are split into exact pairs (Dekker), and fsum is
 // exact up to its final rounding, so the sign of its result is exact.
@@ -137,13 +137,15 @@ export function loopContains(vertices) {
   vertices = vertices.filter((v, i) => !equal(v, vertices[(i + 1) % vertices.length]));
   const n = vertices.length;
   if (n < 3) return () => false;
+  // The side of vertex v, sign(origin, p, v), is the sign of p · (v × origin);
+  // the rounded value is certain beyond 1e-14 (its error is less than 1e-15).
+  const normals = vertices.map((v) => cartesianCross(v, origin));
   function contains(p, inside) {
-    // an edge whose ends are on the same side of origin → p cannot cross it
-    const sides = vertices.map((v) => sign(origin, p, v));
-    for (let i = 0; i < n; ++i) {
-      const j = (i + 1) % n;
-      if (sides[i] && sides[i] === sides[j]) continue;
-      if (edgeOrVertexCrossing(origin, p, vertices[i], vertices[j])) inside = !inside;
+    for (let i = 0, j = n - 1, dj = cartesianDot(p, normals[j]); i < n; j = i++) {
+      const di = cartesianDot(p, normals[i]);
+      // an edge whose ends are on the same side of origin → p cannot cross it
+      if (!(di > 1e-14 ? dj > 1e-14 : di < -1e-14 && dj < -1e-14) && edgeOrVertexCrossing(origin, p, vertices[j], vertices[i])) inside = !inside;
+      dj = di;
     }
     return inside;
   }
