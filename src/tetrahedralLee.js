@@ -16,7 +16,9 @@ import {
 import { solve2d } from "./newton.js";
 import voronoi from "./polyhedral/voronoi.js";
 
+// the cube roots of unity
 const w = [-1 / 2, sqrt(3) / 2];
+const rotations = [0, 1, 2].map((i) => complexPow(w, [i, 0]));
 
 // w1 = gamma(1/3) * gamma(1/2) / 3 / gamma(5/6);
 // https://bl.ocks.org/Fil/1aeff1cfda7188e9fbf037d8e466c95c
@@ -33,14 +35,16 @@ const G0 = [
   -3.57526015225576e-7, -2.2175964844211e-7,
 ];
 
+// the series near z = 0, see leeRaw
+const H0 = [1, 1 / 8, 3 / 56, 1 / 32, 35 / 1664, 63 / 4096, 231 / 19456];
+
 export function leeRaw(lambda, phi) {
   let k = [0, 0],
     h = [0, 0],
     z = complexMul(geoStereographicRaw(lambda, phi), [sqrt(2), 0]);
 
   // rotate to have s ~= 1
-  const sector = greatest([0, 1, 2], (i) => complexMul(z, complexPow(w, [i, 0]))[0]);
-  const rot = complexPow(w, [sector, 0]);
+  const rot = greatest(rotations, (r) => complexMul(z, r)[0]);
 
   const n = complexNorm(z);
 
@@ -65,7 +69,6 @@ export function leeRaw(lambda, phi) {
     // 1 + z^3/2 + (3 z^6)/8 + (5 z^9)/16 + (35 z^12)/128 + (63 z^15)/256 + (231 z^18)/1024 + O(z^21)
     // https://www.wolframalpha.com/input/?i=integral+of+1+%2B+z%5E3%2F2+%2B+(3+z%5E6)%2F8+%2B+(5+z%5E9)%2F16+%2B+(35+z%5E12)%2F128+%2B+(63+z%5E15)%2F256+%2B+(231+z%5E18)%2F1024
     // (231 z^19)/19456 + (63 z^16)/4096 + (35 z^13)/1664 + z^10/32 + (3 z^7)/56 + z^4/8 + z + constant
-    const H0 = [1, 1 / 8, 3 / 56, 1 / 32, 35 / 1664, 63 / 4096, 231 / 19456];
     const z3 = complexPow(z, [3, 0]);
     for (let i = H0.length; i--; ) h = complexAdd([H0[i], 0], complexMul(h, z3));
     h = complexMul(h, z);
@@ -98,8 +101,7 @@ leeRaw.invert = function (x, y) {
 // square-root singularity.
 function leeStart(x, y) {
   let rot, u;
-  for (let i = 0; i < 3; ++i) {
-    const r = complexPow(w, [i, 0]);
+  for (const r of rotations) {
     const v = complexSub([w1, 0], complexDivide([x, y], complexMul(r, r)));
     if (!u || complexNorm(v) < complexNorm(u)) (rot = r), (u = v);
   }
