@@ -126,8 +126,6 @@ export function cahillKeyesRaw(mg) {
     lengthMG: mg // magic scaling length
   };
 
-  preliminaries();
-
   function preliminaries() {
     let pointN, lengthMB, lengthMN, lengthNG, pointU;
     let m = 29, // meridian
@@ -307,30 +305,29 @@ export function cahillKeyesRaw(mg) {
       : interpolate(l - CK.lengthGF, CK.lengthAB, CK.pointF, CK.pointE);
   }
 
-  function jointE(m) {
-    return equator(m);
+  // Keeps the last result: for each point, the joints and lengths below are
+  // needed several times for the same meridian.
+  function memo(f) {
+    let m0, value;
+    return (m) => (m === m0 ? value : (value = f((m0 = m))));
   }
 
-  function jointT(m) {
-    return lineIntersection(CK.pointM, 2 * m / 3, jointE(m), m / 3);
-  }
+  const jointE = memo(equator);
 
-  function jointF(m) {
+  const jointT = memo((m) => lineIntersection(CK.pointM, 2 * m / 3, jointE(m), m / 3));
+
+  const jointF = memo((m) => {
     if (m === 0) {
       return [CK.pointA + CK.lengthAB, 0];
     }
     return lineIntersection(CK.pointA, m, CK.pointM, 2 * m / 3);
-  }
+  });
 
-  function lengthTorridSegment(m) {
-    return distance(jointE(m), jointT(m));
-  }
+  const lengthTorridSegment = memo((m) => distance(jointE(m), jointT(m)));
 
-  function lengthMiddleSegment(m) {
-    return distance(jointT(m), jointF(m));
-  }
+  const lengthMiddleSegment = memo((m) => distance(jointT(m), jointF(m)));
 
-  function parallel73(m) {
+  const parallel73 = memo((m) => {
     let p73 = [0, 0],
       jF = jointF(m),
       lF,
@@ -354,7 +351,7 @@ export function cahillKeyesRaw(mg) {
       parallel73: p73,
       lengthParallel73: lF
     };
-  }
+  });
 
   function parallel75(m) {
     return [
@@ -566,6 +563,8 @@ export function cahillKeyesRaw(mg) {
     }
     return xynew;
   }
+
+  preliminaries();
 
   // general CK map projection
 
