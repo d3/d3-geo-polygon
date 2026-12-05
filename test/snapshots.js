@@ -1,7 +1,7 @@
 import { Canvas } from "canvas";
 import { readFile } from "node:fs/promises";
 import { feature } from "topojson-client";
-import { geoGraticule, geoPath } from "d3-geo";
+import { geoAzimuthalEqualArea, geoCircle, geoEquirectangular, geoGraticule, geoPath } from "d3-geo";
 import { geoHomolosineRaw } from "d3-geo-projection";
 import {
   geoAirocean,
@@ -339,4 +339,29 @@ export async function clipPointFalse() {
     [10, -10],
     [10, -20],
   ]});
+}
+
+// a clipping region in [0°, 360°] longitudes, with holes
+export async function clipPolygonHoles() {
+  const ring = (x0, y0, x1, y1) => geoGraticule().extent([[x0, y0], [x1, y1]]).outline().coordinates[0];
+  const projection = geoEquirectangular().preclip(geoClipPolygon({
+    type: "Polygon",
+    coordinates: [
+      ring(190, -60, 340, 75),
+      ring(250, 35, 275, 50).reverse(), // in North America
+      ring(-65, -20, -50, -5).reverse(), // in South America, in [-180°, 180°] longitudes
+      ring(240, 10, 265, 25).reverse() // across the coast of Mexico
+    ]
+  }));
+  return renderWorld(projection.fitExtent([[20, 20], [width - 20, height - 20]], {type: "Sphere"}));
+}
+
+// a hole that contains the north pole
+export async function clipPolygonPoleHole() {
+  const circle = (center, radius) => geoCircle().center(center).radius(radius).precision(2)().coordinates[0];
+  const projection = geoAzimuthalEqualArea().preclip(geoClipPolygon({
+    type: "Polygon",
+    coordinates: [circle([0, 90], 80), circle([30, 75], 25).reverse()]
+  }));
+  return renderWorld(projection.fitExtent([[20, 20], [width - 20, height - 20]], {type: "Sphere"}));
 }

@@ -1,10 +1,8 @@
 import clipBuffer from "./buffer.js";
 import clipRejoin from "./rejoin.js";
 import {geoContains} from "d3-geo";
-import {abs, degrees, epsilon, epsilon2, halfPi, pi, round} from "../math.js";
+import {abs, degrees, epsilon, halfPi, pi} from "../math.js";
 import {merge} from "d3-array";
-
-const tau = 2 * pi;
 
 export default function(pointVisible, clipLine, interpolate, start, sort, {clipPoint = false} = {}) {
   if (typeof sort === "undefined") sort = compareIntersection;
@@ -47,11 +45,7 @@ export default function(pointVisible, clipLine, interpolate, start, sort, {clipP
         if (polygonStarted) sink.polygonEnd(), polygonStarted = false;
         segments = polygon = null;
       },
-      sphere: () => {
-        sink.polygonStart();
-        interpolate(null, null, 1, sink);
-        sink.polygonEnd();
-      }
+      sphere: () => (sink.polygonStart(), interpolate(null, null, 1, sink), sink.polygonEnd())
     };
 
     function point(lambda, phi) {
@@ -131,18 +125,14 @@ function compareIntersection(a, b) {
        - ((b = b.x)[0] < 0 ? b[1] - halfPi - epsilon : halfPi - b[1]);
 }
 
-// A clockwise (small) polygon whose edges neither cross the point’s longitude
-// (modulo 2π), nor span π or more in longitude, nor touch a pole, cannot
-// contain the point.
+// A clockwise (small) polygon whose edges cross neither the point’s longitude
+// nor the antimeridian, nor touch a pole, cannot contain the point.
 function maybeInside(polygon, [x]) {
   let area = 0;
   for (const ring of polygon) {
     let a = ring[ring.length - 1];
     for (const b of ring) {
-      const d = b[0] - a[0];
-      if (abs(d) >= pi || abs(b[1]) === halfPi) return true;
-      const dx = a[0] - x - round((a[0] - x) / tau) * tau;
-      if (dx * (dx + d) <= epsilon2) return true;
+      if ((a[0] - x) * (b[0] - x) <= 0 || abs(b[0] - a[0]) >= pi || abs(b[1]) === halfPi) return true;
       area += a[0] * b[1] - b[0] * a[1];
       a = b;
     }
