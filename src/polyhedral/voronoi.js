@@ -1,4 +1,3 @@
-import {maxIndex} from "d3-array";
 import {geoCentroid as centroid, geoGnomonic as gnomonic} from "d3-geo";
 import {cartesianDegrees, cartesianDot} from "../cartesian.js";
 import {degrees} from "../math.js";
@@ -57,7 +56,12 @@ export default function(
   // the face with the nearest site
   function find0(lambda, phi) {
     const p = cartesianDegrees([lambda, phi]);
-    return maxIndex(sites, (site) => cartesianDot(site, p));
+    let index = -1, max = -Infinity;
+    for (let i = 0; i < sites.length; ++i) {
+      const d = cartesianDot(sites[i], p);
+      if (d > max) max = d, index = i;
+    }
+    return index;
   }
   
   function faceFind(lambda, phi) {
