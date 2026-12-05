@@ -1,7 +1,7 @@
 import {pairs} from "d3-array";
 import {geoTransform} from "d3-geo";
 import clip from "./index.js";
-import {abs, atan2, cos, radians, round, sign, sin, sqrt} from "../math.js";
+import {abs, atan2, cos, max, radians, round, sign, sin, sqrt} from "../math.js";
 import {cartesian, cartesianCross, cartesianDot, spherical} from "../cartesian.js";
 import {edgeOrVertexCrossing, equal, loopContains} from "../predicates.js";
 import pointEqual from "../pointEqual.js";
@@ -103,6 +103,33 @@ function overlap(a, b) {
   return x * x + y * y + z * z <= r * r;
 }
 
+// A tree of the bounding spheres of the segments, to skip the segments that an
+// arc cannot touch. The tree is a binary heap: sphere k, counted from 1, bounds
+// spheres 2k and 2k + 1; the last n spheres are those of the n segments. The
+// search lists the segments whose enclosing spheres all overlap the sphere c.
+function boundingTree(segments) {
+  const n = segments.length, spheres = [...Array(n), ...segments.map((s) => s.bound)];
+  for (let k = n - 1; k > 0; --k) {
+    const a = spheres[2 * k], b = spheres[2 * k + 1];
+    spheres[k] = bound(a.center, b.center);
+    spheres[k].radius += max(a.radius, b.radius);
+  }
+  return (c) => {
+    const found = [];
+    let k = 1;
+    do {
+      if (k < n && overlap(c, spheres[k])) k *= 2; // look into the two halves
+      else {
+        if (k >= n) found.push(k - n);
+        // the next sphere that is not in sphere k
+        ++k;
+        while (!(k & 1)) k >>= 1;
+      }
+    } while (k > 1);
+    return found;
+  };
+}
+
 function clipPolygonSort(a, b) {
   (a = a.x), (b = b.x);
   return a.index - b.index || a.t - b.t;
@@ -153,6 +180,7 @@ function endsAt(lines, p) {
 }
 
 function clipLine(segments, pointVisible) {
+  const search = boundingTree(segments);
   return function (stream) {
     let point0, lambda00, phi00, v00, v0, clean, line, exit0, rejoin, lines = [];
     return {
@@ -179,7 +207,7 @@ function clipLine(segments, pointVisible) {
         if (point0) {
           const intersections = [];
           const c = bound(point0, point);
-          for (let i = 0; i < segments.length; ++i) {
+          for (const i of search(c)) {
             const s = segments[i];
             if (overlap(c, s.bound) && edgeOrVertexCrossing(point0, point, s.from, s.to)) {
               const x = crossingPoint(point0, point, s.from, s.to), p = spherical(x);
