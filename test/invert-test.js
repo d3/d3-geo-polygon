@@ -65,6 +65,22 @@ it("inverse polyhedrals, on the edges of the faces", function () {
   ].forEach((projection) => assertInverseGrid(projection, 10));
 });
 
+it("inverse polyhedral, when the tree does not hold all the faces", function () {
+  const projection = geoRhombic().parents([-1, 0, 6, 2, 1, 9, 11, 3, 4, 8, 6, 10]);
+  // the points that are drawn invert to themselves
+  let drawn = 0;
+  for (let y = -85; y <= 85; y += 10) {
+    for (let x = -175; x <= 175; x += 10) {
+      projection.stream({point() { ++drawn; assertInverse(projection, [x, y]); }}).point(x, y);
+    }
+  }
+  assert(drawn > 100 && drawn < 500, `${drawn} points are drawn`);
+  // the points of the plane that belong to no face of the tree do not throw
+  for (let y = 0; y <= 500; y += 50) {
+    for (let x = 0; x <= 960; x += 60) projection.invert([x, y]);
+  }
+});
+
 it("inverse Imago, tetrahedralLee", function () {
   [geoImago(), geoImagoBlock(), geoTetrahedralLee()].forEach(function (
     projection

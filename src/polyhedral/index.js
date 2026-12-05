@@ -69,8 +69,10 @@ export default function(tree, face) {
       const invert = node.project.invert, t = node.inverse;
       const p = invert && invert(t ? [t[0] * x + t[1] * y + t[2], t[3] * x + t[4] * y + t[5]] : [x, y]);
       if (p && !isNaN(p[0])) {
-        if (node === (next = faceDegrees(p))) return p;
+        const face = faceDegrees(p);
+        if (node === face) return p;
         candidates.push([node, p]);
+        if (nodes.includes(face)) next = face; // the tree might not hold all the faces
       }
     }
   }
