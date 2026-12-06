@@ -32,7 +32,19 @@ export default function (geometry) {
     }));
 
     function clipPolygon(stream) {
-      const clipstream = clips.map((rings) => rings.reduceRight((sink, clip) => clip(sink), stream));
+      // The clips of several polygons draw to the same stream. For a polygon,
+      // they draw the rings of one polygon together: it starts when the first
+      // of them draws, and ends when they have all ended.
+      let polygon = false, started = false;
+      const shared = clips.length < 2 ? stream : {
+        point: (x, y) => stream.point(x, y),
+        lineStart: () => stream.lineStart(),
+        lineEnd: () => stream.lineEnd(),
+        polygonStart: () => { if (!started) stream.polygonStart(), started = true; },
+        polygonEnd: () => { if (!polygon) stream.polygonEnd(), started = false; },
+        sphere: () => stream.sphere()
+      };
+      const clipstream = clips.map((rings) => rings.reduceRight((sink, clip) => clip(sink), shared));
       return {
         point(lambda, phi) {
           clipstream.forEach((clip) => clip.point(lambda, phi));
@@ -44,10 +56,13 @@ export default function (geometry) {
           clipstream.forEach((clip) => clip.lineEnd());
         },
         polygonStart() {
+          polygon = true;
           clipstream.forEach((clip) => clip.polygonStart());
         },
         polygonEnd() {
           clipstream.forEach((clip) => clip.polygonEnd());
+          polygon = false;
+          if (started) stream.polygonEnd(), started = false;
         },
         sphere() {
           clipstream.forEach((clip) => clip.sphere());
