@@ -15,6 +15,7 @@ export default function(pointVisible, clipLine, interpolate, [start, next], sort
     const ringSink = clipLine(ringBuffer);
     let polygonStarted = false,
         polygon,
+        drawn, // the rings of the polygon that are drawn whole
         segments,
         ring;
 
@@ -28,6 +29,7 @@ export default function(pointVisible, clipLine, interpolate, [start, next], sort
         clip.lineEnd = ringEnd;
         segments = [];
         polygon = [];
+        drawn = [];
       },
       polygonEnd: function() {
         clip.point = point;
@@ -39,12 +41,12 @@ export default function(pointVisible, clipLine, interpolate, [start, next], sort
         if (segments.length) {
           if (!polygonStarted) sink.polygonStart(), polygonStarted = true;
           clipRejoin(segments, sort, () => maybeInside(polygon, start) && contains(start), interpolate, sink);
-        } else if (maybeInside(polygon, start) && edgeInside(polygon, start, next, contains)) {
+        } else if (maybeInside(polygon, start) && edgeInside(polygon, drawn, start, next, contains)) {
           if (!polygonStarted) sink.polygonStart(), polygonStarted = true;
           interpolate(null, null, 1, sink);
         }
         if (polygonStarted) sink.polygonEnd(), polygonStarted = false;
-        segments = polygon = null;
+        segments = polygon = drawn = null;
       },
       sphere: () => (sink.polygonStart(), interpolate(null, null, 1, sink), sink.polygonEnd())
     };
@@ -84,7 +86,7 @@ export default function(pointVisible, clipLine, interpolate, [start, next], sort
       const clean = ringSink.clean();
       const ringSegments = ringBuffer.result();
       const n = ringSegments.length;
-      let m, segment, point;
+      const subject = ring;
 
       ring.pop();
       polygon.push(ring);
@@ -94,13 +96,7 @@ export default function(pointVisible, clipLine, interpolate, [start, next], sort
 
       // No intersections.
       if (clean & 1) {
-        segment = ringSegments[0];
-        if ((m = segment.length - 1) > 0) {
-          if (!polygonStarted) sink.polygonStart(), polygonStarted = true;
-          sink.lineStart();
-          for (let i = 0; i < m; ++i) sink.point((point = segment[i])[0], point[1]);
-          sink.lineEnd();
-        }
+        if (ringSegments[0].length > 1) ringOut(subject, ringSegments[0]);
         return;
       }
 
@@ -108,7 +104,22 @@ export default function(pointVisible, clipLine, interpolate, [start, next], sort
       // TODO reuse ringBuffer.rejoin()?
       if (n > 1 && clean & 2) ringSegments.push(ringSegments.pop().concat(ringSegments.shift()));
 
-      segments.push(ringSegments.filter(validSegment));
+      // A segment that ends where it starts is a whole ring, which touches the
+      // clip edge: draw it now. The other segments are rejoined along the clip edge.
+      segments.push(ringSegments.filter((segment) => {
+        if (!validSegment(segment)) return false;
+        if (!pointEqual(segment[0], segment[segment.length - 1])) return true;
+        ringOut(subject, segment);
+      }));
+    }
+
+    // Draws a whole ring of the polygon (a closed segment).
+    function ringOut(ring, segment) {
+      drawn.push(ring);
+      if (!polygonStarted) sink.polygonStart(), polygonStarted = true;
+      sink.lineStart();
+      for (let i = 0, m = segment.length - 1, point; i < m; ++i) sink.point((point = segment[i])[0], point[1]);
+      sink.lineEnd();
     }
 
     return clip;
@@ -127,18 +138,22 @@ function compareIntersection(a, b) {
        - ((b = b.x)[0] < 0 ? b[1] - halfPi - epsilon : halfPi - b[1]);
 }
 
-// Is the clip edge inside a polygon that does not cross it? Test its start a,
-// unless a is a vertex of the polygon. Then, if the first segment of the clip
-// edge, from a to b, is an edge of the polygon, the polygon is on the same side
-// when they go the same way; else, test the middle of that segment, which is
-// not on the border of the polygon.
-function edgeInside(polygon, a, b, contains) {
+// Must the clip edge be drawn, for a polygon that does not cross it? Yes if its
+// start a is inside the polygon. If a is a vertex of the polygon, that test is
+// not reliable. Then, if the first segment of the clip edge, from a to b, is an
+// edge of a ring, the answer depends on their directions:
+// - the same: the polygon and the clip polygon are on the same side, their
+//   common border must be drawn once; draw the clip edge if the ring is not drawn.
+// - opposite: they are on opposite sides, nothing must remain; draw the clip
+//   edge if the ring is drawn, they cancel each other.
+// Else, test the middle of that segment.
+function edgeInside(polygon, drawn, a, b, contains) {
   let vertex = false;
   for (const ring of polygon) {
     for (let i = 0, n = ring.length; i < n; ++i) {
       if (pointEqual(ring[i], a)) {
-        if (pointEqual(ring[(i + 1) % n], b)) return true;
-        if (pointEqual(ring[(i + n - 1) % n], b)) return false;
+        if (pointEqual(ring[(i + 1) % n], b)) return !drawn.includes(ring);
+        if (pointEqual(ring[(i + n - 1) % n], b)) return drawn.includes(ring);
         vertex = true;
       }
     }
