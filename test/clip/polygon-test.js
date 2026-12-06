@@ -238,3 +238,27 @@ it("clipPolygon draws one polygon when the clip polygon is made of several polyg
     assert(area > 1 && Math.abs(geoPath(clip([west, east])).area(subject) - area) < 1e-6);
   }
 });
+
+it("clipPolygon ignores the rings of the clip polygon that have no area", () => {
+  const square = [[0, 0], [0, 10], [10, 10], [10, 0], [0, 0]];
+  const subject = {type: "Polygon", coordinates: [[[-20, -20], [-20, 30], [30, 30], [30, -20], [-20, -20]]]};
+  const clip = (coordinates) => geoEquirectangular().preclip(geoClipPolygon({type: "MultiPolygon", coordinates}));
+  const area = geoPath(clip([[square]])).area(subject);
+  assert(area > 1);
+  for (const ring of [
+    [[5, 5], [5, 5], [5, 5], [5, 5]], // a point
+    [[5, 5], [6, 6], [5, 5]], // two different vertices
+    [[15, 5], [15, 5], [15, 5], [15, 5]] // a point outside the square
+  ]) {
+    for (const coordinates of [
+      [[square, ring]], // as a hole
+      [[square], [ring]], // as another polygon
+      [[ring], [square]]
+    ]) {
+      assert(Math.abs(geoPath(clip(coordinates)).area(subject) - area) < 1e-6);
+      let rings = 0;
+      geoStream(subject, clip(coordinates).stream({point() {}, lineStart() { ++rings; }, lineEnd() {}, polygonStart() {}, polygonEnd() {}}));
+      assert.strictEqual(rings, 1);
+    }
+  }
+});

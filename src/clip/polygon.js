@@ -3,7 +3,7 @@ import clip from "./index.js";
 import {abs, atan2, cos, radians, round, sign, sin, sqrt} from "../math.js";
 import {cartesian, cartesianCross, cartesianDot, cartesianNormalize, spherical} from "../cartesian.js";
 import {edgeOrVertexCrossing, equal, loopContains} from "../predicates.js";
-import {pointNear} from "../pointEqual.js";
+import pointEqual, {pointNear} from "../pointEqual.js";
 
 const clipNone = (stream) => stream;
 
@@ -14,8 +14,10 @@ export default function (geometry) {
   function clipGeometry(geometry) {
     if (geometry.type === "Polygon") geometry = {type: "MultiPolygon", coordinates: [geometry.coordinates]};
     if (geometry.type !== "MultiPolygon") return clipNone;
-    // one clip per ring; a hole is wound the other way, so its clip cuts it out
-    const clips = geometry.coordinates.map((polygon) => polygon.map((ring) => {
+    // one clip per ring; a hole is wound the other way, so its clip cuts it out.
+    // A ring without area is ignored: alone if it is a hole, with its polygon
+    // if it is the exterior.
+    const clips = geometry.coordinates.filter(([exterior]) => hasArea(exterior)).map((polygon) => polygon.filter(hasArea).map((ring) => {
       ring = ringRadians(ring);
       const segments = pairs(ring.map(cartesian), (from, to) => ({from, to, bound: bound(from, to)}));
       // consistent with the crossings; the ring is clockwise
@@ -77,6 +79,12 @@ export default function (geometry) {
   }
 
   return clipGeometry(geometry);
+}
+
+// A ring needs three different vertices to have an area.
+function hasArea(ring = []) {
+  const a = ring[0], b = ring.find((p) => !pointEqual(p, a));
+  return !!b && ring.some((p) => !pointEqual(p, a) && !pointEqual(p, b));
 }
 
 // wrap longitudes to [-180°, 180°], as d3-geo does for the clipped geometries
