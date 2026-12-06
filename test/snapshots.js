@@ -365,3 +365,29 @@ export async function clipPolygonPoleHole() {
   }));
   return renderWorld(projection.fitExtent([[20, 20], [width - 20, height - 20]], {type: "Sphere"}));
 }
+
+// subjects that share a border with the clipping region: the neighbors of
+// Brazil, clipped by Brazil, have no area
+export async function clipPolygonSharedBorder() {
+  const world = JSON.parse(await readFile("./node_modules/world-atlas/countries-110m.json"));
+  const countries = feature(world, world.objects.countries).features;
+  const brazil = countries.find((d) => d.properties.name === "Brazil");
+  const others = {type: "FeatureCollection", features: countries.filter((d) => d !== brazil)};
+  const projection = geoEquirectangular().fitExtent([[20, 20], [width - 20, height - 20]], brazil);
+  const clipped = geoEquirectangular().scale(projection.scale()).translate(projection.translate()).preclip(geoClipPolygon(brazil.geometry));
+  const canvas = new Canvas(width, height);
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, width, height);
+  context.beginPath();
+  geoPath(projection, context)(others);
+  context.strokeStyle = "rgba(119,119,119,0.5)";
+  context.stroke();
+  context.beginPath();
+  geoPath(clipped, context)(others);
+  context.fillStyle = "steelblue";
+  context.fill();
+  context.strokeStyle = "#000";
+  context.stroke();
+  return canvas;
+}

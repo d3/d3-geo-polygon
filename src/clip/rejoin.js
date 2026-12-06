@@ -11,7 +11,8 @@ function Intersection(point, points, other, entry) {
 
 // A generalized polygon clipping algorithm: given a polygon that has been cut
 // into its visible line segments, and rejoins the segments by interpolating
-// along the clip edge.
+// along the clip edge. startInside() tells whether the start of the clip edge
+// is inside the polygon.
 export default function(segments, compareIntersection, startInside, interpolate, stream) {
   const subject = [];
   const clip = [];
@@ -45,8 +46,12 @@ export default function(segments, compareIntersection, startInside, interpolate,
   link(subject);
   link(clip);
 
-  for (let i = 0, n = clip.length; i < n; ++i) {
-    clip[i].e = startInside = !startInside;
+  // After a segment ends, the clip edge is inside the polygon until the next
+  // segment starts: the ends and the starts alternate along the clip edge. If
+  // they do not (the polygon crosses itself), alternate from the start.
+  if (clip.some((c) => c.e === c.n.e)) {
+    startInside = startInside();
+    for (const c of clip) c.e = startInside = !startInside;
   }
 
   let start = subject[0],
