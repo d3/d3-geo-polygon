@@ -3,6 +3,7 @@ import clipRejoin from "./rejoin.js";
 import {geoContains} from "d3-geo";
 import {abs, degrees, epsilon, halfPi, pi} from "../math.js";
 import {merge} from "d3-array";
+import {pointNear} from "../pointEqual.js";
 
 export default function(pointVisible, clipLine, interpolate, start, sort, {clipPoint = false} = {}) {
   if (typeof sort === "undefined") sort = compareIntersection;
@@ -32,13 +33,13 @@ export default function(pointVisible, clipLine, interpolate, start, sort, {clipP
         clip.lineStart = lineStart;
         clip.lineEnd = lineEnd;
         segments = merge(segments);
-        // the rings are in radians, and not closed
-        const startInside = maybeInside(polygon, start)
+        // is the start of the clip edge inside the polygon? (the rings are in radians, and not closed)
+        const startInside = () => maybeInside(polygon, start)
           && geoContains({type: "Polygon", coordinates: polygon.map(ringDegrees)}, pointDegrees(start));
         if (segments.length) {
           if (!polygonStarted) sink.polygonStart(), polygonStarted = true;
           clipRejoin(segments, sort, startInside, interpolate, sink);
-        } else if (startInside) {
+        } else if (startInside()) {
           if (!polygonStarted) sink.polygonStart(), polygonStarted = true;
           interpolate(null, null, 1, sink);
         }
@@ -114,8 +115,9 @@ export default function(pointVisible, clipLine, interpolate, start, sort, {clipP
   };
 }
 
+// A segment that stays at one place is not valid.
 function validSegment(segment) {
-  return segment.length > 1;
+  return segment.some((p) => !pointNear(p, segment[0]));
 }
 
 // Intersections are sorted along the clip edge. For both antimeridian cutting

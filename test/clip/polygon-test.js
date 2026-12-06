@@ -174,3 +174,34 @@ it("clipPolygon cuts out a hole whose longitudes wrap differently from the exter
     assert(Math.abs(geoArea({type: "Polygon", coordinates: rings}) - geoArea({type: "Polygon", coordinates})) < 1e-12);
   }
 });
+
+it("clipPolygon clips a polygon that shares an edge with the clip polygon", () => {
+  // two quadrilaterals that share the edge [0, 10] – [10, 0], and nothing else
+  const region = [[0, 10], [10, 0], [0, -10], [-10, 0]];
+  const subject = [[10, 0], [0, 10], [0, 20], [20, 0]];
+  const rotate = (ring, k) => [...ring.slice(k), ...ring.slice(0, k), ring[k]];
+  // whatever the first vertex of each ring
+  for (let i = 0; i < 4; ++i) {
+    for (let j = 0; j < 4; ++j) {
+      const path = geoPath(geoEquirectangular().preclip(geoClipPolygon({type: "Polygon", coordinates: [rotate(region, i)]})));
+      assert(path.area({type: "Polygon", coordinates: [rotate(subject, j)]}) < 1e-6, `first vertices ${region[i]} and ${subject[j]}`);
+    }
+  }
+});
+
+it("clipPolygon clips a polygon inside the clip polygon that shares a part of an edge", () => {
+  const region = {type: "Polygon", coordinates: [[[0, 0], [0, 10], [10, 10], [10, 0], [0, 0]]]};
+  const subject = {type: "Polygon", coordinates: [[[5, 2], [5, 8], [10, 8], [10, 2], [5, 2]]]};
+  const plain = geoPath(geoEquirectangular());
+  const clipped = geoPath(geoEquirectangular().preclip(geoClipPolygon(region)));
+  assert(Math.abs(clipped.area(subject) - plain.area(subject)) < 1e-6);
+});
+
+// Not solved yet: no segment is visible, and the start of the clip edge is on
+// the border of the polygon. Remove “.fails” when it is.
+it.fails("clipPolygon clips a polygon that is the clip polygon", () => {
+  const square = {type: "Polygon", coordinates: [[[0, 0], [0, 10], [10, 10], [10, 0], [0, 0]]]};
+  const plain = geoPath(geoEquirectangular());
+  const clipped = geoPath(geoEquirectangular().preclip(geoClipPolygon(square)));
+  assert(Math.abs(clipped.area(square) - plain.area(square)) < 1e-6);
+});

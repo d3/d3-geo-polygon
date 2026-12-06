@@ -3,6 +3,7 @@ import clip from "./index.js";
 import {abs, atan2, cos, radians, round, sign, sin, sqrt} from "../math.js";
 import {cartesian, cartesianCross, cartesianDot, cartesianNormalize, spherical} from "../cartesian.js";
 import {edgeOrVertexCrossing, equal, loopContains} from "../predicates.js";
+import {pointNear} from "../pointEqual.js";
 
 const clipNone = (stream) => stream;
 
@@ -124,12 +125,22 @@ function crossingPoint(a, b, c, d) {
   return b;
 }
 
+function last(line) {
+  return line[line.length - 1];
+}
+
+// Are two intersections at the same position on the clip edge? (The same place
+// is not enough: the clip edge can pass there twice.)
+function together(p, q) {
+  return p[2] === q[2] && abs(p[3] - q[3]) < 1e-12;
+}
+
 function clipLine(segments, pointVisible) {
   return function (stream) {
-    let point0, lambda00, phi00, v00, v0, clean, line, lines = [];
+    let point0, lambda00, phi00, v00, v0, clean, line, first, exit0, lines = [];
     return {
       lineStart() {
-        point0 = null;
+        point0 = exit0 = null;
         clean = 1;
         line = [];
       },
@@ -154,7 +165,9 @@ function clipLine(segments, pointVisible) {
             const s = segments[i];
             if (overlap(c, s.bound) && edgeOrVertexCrossing(point0, point, s.from, s.to)) {
               const x = crossingPoint(point0, point, s.from, s.to), p = spherical(x);
-              intersections.push({distance: clipPolygonDistance(point0, x), point: [p[0], p[1], i, clipPolygonDistance(s.from, x)]});
+              // the position on the clip edge; the end of a segment is the start of the next one
+              const end = equal(x, s.to);
+              intersections.push({distance: clipPolygonDistance(point0, x), point: [p[0], p[1], end ? (i + 1) % segments.length : i, end ? 0 : clipPolygonDistance(s.from, x)]});
             }
           }
           if (intersections.length) {
@@ -162,26 +175,28 @@ function clipLine(segments, pointVisible) {
             intersections.sort((a, b) => a.distance - b.distance);
             for (const {point: p} of intersections) {
               v = !v;
-              if (v) line = [p];
-              // drop zero-length pieces (the line only touches the polygon)
-              else if (!line.every((q) => abs(q[0] - p[0]) < 1e-12 && abs(q[1] - p[1]) < 1e-12)) {
-                line.push(p);
-                lines.push(line);
-              }
+              // a line that comes back where it left has not left
+              if (v) line = lines.length && together(last(lines[lines.length - 1]), p) ? lines.pop() : [p];
+              // drop zero-length pieces (the line only touches the polygon)…
+              else if (!line.every((q) => pointNear(q, p))) line.push(p), lines.push(line);
+              // …but when a ring starts with one, its last piece ends there
+              else if (line === first) exit0 = p;
             }
           }
-          if (v) line.push([lambda, phi]);
+          if (v) line.push(close && exit0 ? exit0 : [lambda, phi]);
+          // likewise for a ring that leaves at its end and comes back at its start
+          else if (close && lines.length > 1 && together(last(lines[lines.length - 1]), lines[0][0])) lines.push(lines.pop().concat(lines.shift()));
         } else {
           v00 = v = pointVisible((lambda00 = lambda), (phi00 = phi));
-          if (v) line = [[lambda, phi]];
+          first = v ? (line = [[lambda, phi]]) : null;
         }
         point0 = point;
         v0 = v;
       },
       // Rejoin first and last segments if there were intersections and the first
-      // and last points were visible.
+      // and last points were visible (and the first segment was not dropped).
       clean() {
-        return clean | ((v00 && v0) << 1);
+        return clean | ((v00 && v0 && !exit0) << 1);
       }
     };
   };
