@@ -3,9 +3,10 @@ import clipRejoin from "./rejoin.js";
 import {geoContains} from "d3-geo";
 import {abs, degrees, epsilon, halfPi, pi} from "../math.js";
 import {merge} from "d3-array";
-import {pointNear} from "../pointEqual.js";
+import {cartesian, cartesianNormalize, spherical} from "../cartesian.js";
+import pointEqual, {pointNear} from "../pointEqual.js";
 
-export default function(pointVisible, clipLine, interpolate, start, sort, {clipPoint = false} = {}) {
+export default function(pointVisible, clipLine, interpolate, [start, next], sort, {clipPoint = false} = {}) {
   if (typeof sort === "undefined") sort = compareIntersection;
 
   return function(sink) {
@@ -33,13 +34,12 @@ export default function(pointVisible, clipLine, interpolate, start, sort, {clipP
         clip.lineStart = lineStart;
         clip.lineEnd = lineEnd;
         segments = merge(segments);
-        // is the start of the clip edge inside the polygon? (the rings are in radians, and not closed)
-        const startInside = () => maybeInside(polygon, start)
-          && geoContains({type: "Polygon", coordinates: polygon.map(ringDegrees)}, pointDegrees(start));
+        // is the point inside the polygon? (the rings are in radians, and not closed)
+        const contains = (point) => geoContains({type: "Polygon", coordinates: polygon.map(ringDegrees)}, pointDegrees(point));
         if (segments.length) {
           if (!polygonStarted) sink.polygonStart(), polygonStarted = true;
-          clipRejoin(segments, sort, startInside, interpolate, sink);
-        } else if (startInside()) {
+          clipRejoin(segments, sort, () => maybeInside(polygon, start) && contains(start), interpolate, sink);
+        } else if (maybeInside(polygon, start) && edgeInside(polygon, start, next, contains)) {
           if (!polygonStarted) sink.polygonStart(), polygonStarted = true;
           interpolate(null, null, 1, sink);
         }
@@ -125,6 +125,27 @@ function validSegment(segment) {
 function compareIntersection(a, b) {
   return ((a = a.x)[0] < 0 ? a[1] - halfPi - epsilon : halfPi - a[1])
        - ((b = b.x)[0] < 0 ? b[1] - halfPi - epsilon : halfPi - b[1]);
+}
+
+// Is the clip edge inside a polygon that does not cross it? Test its start a,
+// unless a is a vertex of the polygon. Then, if the first segment of the clip
+// edge, from a to b, is an edge of the polygon, the polygon is on the same side
+// when they go the same way; else, test the middle of that segment, which is
+// not on the border of the polygon.
+function edgeInside(polygon, a, b, contains) {
+  let vertex = false;
+  for (const ring of polygon) {
+    for (let i = 0, n = ring.length; i < n; ++i) {
+      if (pointEqual(ring[i], a)) {
+        if (pointEqual(ring[(i + 1) % n], b)) return true;
+        if (pointEqual(ring[(i + n - 1) % n], b)) return false;
+        vertex = true;
+      }
+    }
+  }
+  if (!vertex) return contains(a);
+  const u = cartesian(a), v = cartesian(b);
+  return contains(spherical(cartesianNormalize([u[0] + v[0], u[1] + v[1], u[2] + v[2]])));
 }
 
 // A clockwise (small) polygon whose edges cross neither the point’s longitude

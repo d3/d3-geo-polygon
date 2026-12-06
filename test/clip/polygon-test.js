@@ -197,9 +197,7 @@ it("clipPolygon clips a polygon inside the clip polygon that shares a part of an
   assert(Math.abs(clipped.area(subject) - plain.area(subject)) < 1e-6);
 });
 
-// Not solved yet: no segment is visible, and the start of the clip edge is on
-// the border of the polygon. Remove “.fails” when it is.
-it.fails("clipPolygon clips a polygon that is the clip polygon", () => {
+it("clipPolygon clips a polygon that is the clip polygon", () => {
   const square = {type: "Polygon", coordinates: [[[0, 0], [0, 10], [10, 10], [10, 0], [0, 0]]]};
   const plain = geoPath(geoEquirectangular());
   const clipped = geoPath(geoEquirectangular().preclip(geoClipPolygon(square)));

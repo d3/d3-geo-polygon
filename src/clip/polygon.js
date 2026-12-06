@@ -25,7 +25,7 @@ export default function (geometry) {
         pointVisible,
         clipLine(segments, pointVisible),
         interpolate(segments, ring),
-        ring[0],
+        ring, // its first segment is the start of the clip edge
         clipPolygonSort,
         {clipPoint}
       );
