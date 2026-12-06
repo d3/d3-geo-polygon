@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import {it} from "vitest";
 import { geoClipPolygon } from "d3-geo-polygon";
-import { geoArea, geoEquirectangular, geoPath } from "d3-geo";
+import { geoArea, geoEquirectangular, geoPath, geoStream } from "d3-geo";
 
 it("clipPolygon clips line", () => {
   const clipPolygon = geoClipPolygon({
@@ -210,4 +210,31 @@ it("clipPolygon clips a polygon whose hole is the clip polygon, and a polygon th
   const around = {type: "Polygon", coordinates: [[[-10, -10], [-10, 20], [20, 20], [20, -10], [-10, -10]], inner.slice().reverse()]};
   assert(geoPath(geoEquirectangular().preclip(geoClipPolygon(island))).area(around) < 1e-6);
   assert(geoPath(geoEquirectangular().preclip(geoClipPolygon(around))).area(island) < 1e-6);
+});
+
+it("clipPolygon draws one polygon when the clip polygon is made of several polygons", () => {
+  const west = [[[-30, 0], [-30, 10], [-20, 10], [-20, 0], [-30, 0]]];
+  const east = [[[0, 0], [0, 10], [10, 10], [10, 0], [0, 0]]];
+  const clip = (coordinates) => geoEquirectangular().preclip(geoClipPolygon({type: "MultiPolygon", coordinates}));
+  // the exterior crosses the west polygon and goes around the east polygon
+  const exterior = [[-25, -20], [-25, 30], [40, 30], [40, -20], [-25, -20]];
+  for (const hole of [
+    [[2, 2], [8, 2], [8, 8], [2, 8], [2, 2]], // inside the east polygon
+    east[0].slice().reverse() // the east polygon
+  ]) {
+    const subject = {type: "Polygon", coordinates: [exterior, hole]};
+    // polygons do not nest, and the rings are inside a polygon
+    let open = false, nested = 0, outside = 0;
+    geoStream(subject, clip([west, east]).stream({
+      point() {},
+      lineStart() { if (!open) ++outside; },
+      lineEnd() {},
+      polygonStart() { if (open) ++nested; open = true; },
+      polygonEnd() { open = false; }
+    }));
+    assert.deepStrictEqual({nested, outside}, {nested: 0, outside: 0});
+    // the same area as with each polygon alone
+    const area = geoPath(clip([west])).area(subject) + geoPath(clip([east])).area(subject);
+    assert(area > 1 && Math.abs(geoPath(clip([west, east])).area(subject) - area) < 1e-6);
+  }
 });
