@@ -197,7 +197,7 @@ it("clipPolygon clips a polygon inside the clip polygon that shares a part of an
   assert(Math.abs(clipped.area(subject) - plain.area(subject)) < 1e-6);
 });
 
-it("clipPolygon clips a polygon that is the clip polygon", () => {
+it("a polygon clips itself", () => {
   const square = {type: "Polygon", coordinates: [[[0, 0], [0, 10], [10, 10], [10, 0], [0, 0]]]};
   const plain = geoPath(geoEquirectangular());
   const clipped = geoPath(geoEquirectangular().preclip(geoClipPolygon(square)));
