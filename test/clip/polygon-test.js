@@ -203,3 +203,11 @@ it("clipPolygon clips a polygon that is the clip polygon", () => {
   const clipped = geoPath(geoEquirectangular().preclip(geoClipPolygon(square)));
   assert(Math.abs(clipped.area(square) - plain.area(square)) < 1e-6);
 });
+
+it("clipPolygon clips a polygon whose hole is the clip polygon, and a polygon that fills a hole of the clip polygon", () => {
+  const inner = [[0, 0], [0, 10], [10, 10], [10, 0], [0, 0]];
+  const island = {type: "Polygon", coordinates: [inner]};
+  const around = {type: "Polygon", coordinates: [[[-10, -10], [-10, 20], [20, 20], [20, -10], [-10, -10]], inner.slice().reverse()]};
+  assert(geoPath(geoEquirectangular().preclip(geoClipPolygon(island))).area(around) < 1e-6);
+  assert(geoPath(geoEquirectangular().preclip(geoClipPolygon(around))).area(island) < 1e-6);
+});

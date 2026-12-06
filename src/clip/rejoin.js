@@ -1,5 +1,3 @@
-import pointEqual from "../pointEqual.js";
-
 function Intersection(point, points, other, entry) {
   this.x = point;
   this.z = points;
@@ -18,21 +16,9 @@ export default function(segments, compareIntersection, startInside, interpolate,
   const clip = [];
 
   segments.forEach((segment) => {
-    let n;
-    if ((n = segment.length - 1) <= 0) return;
-    let p0 = segment[0];
-    const p1 = segment[n];
-    
-    // If the first and last points of a segment are coincident, then treat as a
-    // closed ring. TODO if all rings are closed, then the winding order of the
-    // exterior ring should be checked.
-    if (pointEqual(p0, p1)) {
-      stream.lineStart();
-      for (let i = 0; i < n; ++i) stream.point((p0 = segment[i])[0], p0[1]);
-      stream.lineEnd();
-      return;
-    }
-    
+    const n = segment.length - 1;
+    if (n <= 0) return;
+    const p0 = segment[0], p1 = segment[n];
     let x;
     subject.push(x = new Intersection(p0, segment, null, true));
     clip.push(x.o = new Intersection(p0, null, x, false));
