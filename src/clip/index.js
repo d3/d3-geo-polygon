@@ -1,7 +1,7 @@
 import clipBuffer from "./buffer.js";
 import clipRejoin from "./rejoin.js";
-import {geoContains} from "d3-geo";
-import {abs, atan2, degrees, epsilon, halfPi, max, min, pi} from "../math.js";
+import polygonContains from "./polygonContains.js";
+import {abs, atan2, epsilon, halfPi, max, min, pi} from "../math.js";
 import {cartesian, cartesianCross, cartesianDot, cartesianNormalize, spherical} from "../cartesian.js";
 import {merge} from "d3-array";
 import {pointNear} from "../pointEqual.js";
@@ -37,7 +37,7 @@ export default function(pointVisible, clipLine, interpolate, [start, next], sort
         const open = !segments.every(closed);
         if (segments.length) {
           if (!polygonStarted) sink.polygonStart(), polygonStarted = true;
-          clipRejoin(segments, sort, open && contains(polygon, start), interpolate, sink);
+          clipRejoin(segments, sort, open && polygonContains(polygon, start), interpolate, sink);
         }
         // no open segment: the clip edge is drawn whole, or not at all
         if (!open && edgeInside(polygon, start, next)) {
@@ -135,11 +135,6 @@ function compareIntersection(a, b) {
        - ((b = b.x)[0] < 0 ? b[1] - halfPi - epsilon : halfPi - b[1]);
 }
 
-// Does the polygon contain the point? (The rings are in radians, and not closed.)
-function contains(polygon, point) {
-  return maybeInside(polygon, point) && geoContains({type: "Polygon", coordinates: polygon.map(ringDegrees)}, pointDegrees(point));
-}
-
 // Is the clip edge inside a polygon that does not cross it? Looks at the first
 // segment ab of the clip edge. If it runs along an edge of a ring, their
 // directions tell. The same: the border is common and must be drawn once, by
@@ -172,28 +167,6 @@ function edgeInside(polygon, a, b) {
   let point, k = 1;
   do k /= 2, point = spherical(cartesianNormalize(u.map((x, i) => x + (v[i] - x) * k)));
   while (k > 1e-9 && polygon.some((ring) => ring.some((p) => pointNear(p, point))));
-  return contains(polygon, point);
+  return polygonContains(polygon, point);
 }
 
-// A clockwise (small) polygon whose edges cross neither the point’s longitude
-// nor the antimeridian, nor touch a pole, cannot contain the point.
-function maybeInside(polygon, [x]) {
-  let area = 0;
-  for (const ring of polygon) {
-    let a = ring[ring.length - 1];
-    for (const b of ring) {
-      if ((a[0] - x) * (b[0] - x) <= 0 || abs(b[0] - a[0]) >= pi || abs(b[1]) === halfPi) return true;
-      area += a[0] * b[1] - b[0] * a[1];
-      a = b;
-    }
-  }
-  return area >= 0;
-}
-
-function pointDegrees([x, y]) {
-  return [x * degrees, y * degrees];
-}
-
-function ringDegrees(ring) {
-  return [...ring, ring[0]].map(pointDegrees);
-}
