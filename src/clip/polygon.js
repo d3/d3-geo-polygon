@@ -1,9 +1,10 @@
 import {pairs} from "d3-array";
+import {geoTransform} from "d3-geo";
 import clip from "./index.js";
 import {abs, atan2, cos, radians, round, sign, sin, sqrt} from "../math.js";
 import {cartesian, cartesianCross, cartesianDot, cartesianNormalize, spherical} from "../cartesian.js";
 import {edgeOrVertexCrossing, equal, loopContains} from "../predicates.js";
-import pointEqual, {pointNear} from "../pointEqual.js";
+import pointEqual from "../pointEqual.js";
 
 const clipNone = (stream) => stream;
 
@@ -14,9 +15,8 @@ export default function (geometry) {
   function clipGeometry(geometry) {
     if (geometry.type === "Polygon") geometry = {type: "MultiPolygon", coordinates: [geometry.coordinates]};
     if (geometry.type !== "MultiPolygon") return clipNone;
-    // one clip per ring; a hole is wound the other way, so its clip cuts it out.
-    // A ring without area is ignored: alone if it is a hole, with its polygon
-    // if it is the exterior.
+    // one clip per ring; a hole is wound the other way, so its clip cuts it out
+    // (a ring without area is ignored, and its polygon with it if it is the exterior)
     const clips = geometry.coordinates.filter(([exterior]) => hasArea(exterior)).map((polygon) => polygon.filter(hasArea).map((ring) => {
       ring = ringRadians(ring);
       const segments = pairs(ring.map(cartesian), (from, to) => ({from, to, bound: bound(from, to)}));
@@ -27,25 +27,20 @@ export default function (geometry) {
         pointVisible,
         clipLine(segments, pointVisible),
         interpolate(segments, ring),
-        ring, // its first segment is the start of the clip edge
+        [ring[0], ring[1], spherical(cartesianNormalize(segments[0].bound.center))], // the first segment of the clip edge, and its middle
         clipPolygonSort,
         {clipPoint}
       );
     }));
 
     function clipPolygon(stream) {
-      // The clips of several polygons draw to the same stream. For a polygon,
-      // they draw the rings of one polygon together: it starts when the first
-      // of them draws, and ends when they have all ended.
+      // The clips of several polygons draw the rings of a polygon together: it
+      // starts when the first of them draws, and ends when they have all ended.
       let polygon = false, started = false;
-      const shared = clips.length < 2 ? stream : {
-        point: (x, y) => stream.point(x, y),
-        lineStart: () => stream.lineStart(),
-        lineEnd: () => stream.lineEnd(),
+      const shared = clips.length < 2 ? stream : geoTransform({
         polygonStart: () => { if (!started) stream.polygonStart(), started = true; },
-        polygonEnd: () => { if (!polygon) stream.polygonEnd(), started = false; },
-        sphere: () => stream.sphere()
-      };
+        polygonEnd: () => { if (!polygon) stream.polygonEnd(), started = false; }
+      }).stream(stream);
       const clipstream = clips.map((rings) => rings.reduceRight((sink, clip) => clip(sink), shared));
       return {
         point(lambda, phi) {
@@ -84,7 +79,7 @@ export default function (geometry) {
 // A ring needs three different vertices to have an area.
 function hasArea(ring = []) {
   const a = ring[0], b = ring.find((p) => !pointEqual(p, a));
-  return !!b && ring.some((p) => !pointEqual(p, a) && !pointEqual(p, b));
+  return ring.some((p) => !pointEqual(p, a) && !pointEqual(p, b));
 }
 
 // wrap longitudes to [-180°, 180°], as d3-geo does for the clipped geometries
@@ -148,22 +143,20 @@ function crossingPoint(a, b, c, d) {
   return b;
 }
 
-function last(line) {
-  return line[line.length - 1];
-}
-
-// Are two intersections at the same position on the clip edge? (The same place
+// Does the last line end at the position of p on the clip edge? (The same place
 // is not enough: the clip edge can pass there twice.)
-function together(p, q) {
-  return p[2] === q[2] && abs(p[3] - q[3]) < 1e-12;
+function endsAt(lines, p) {
+  const line = lines[lines.length - 1], q = line && line[line.length - 1];
+  return q && p[2] === q[2] && abs(p[3] - q[3]) < 1e-12;
 }
 
 function clipLine(segments, pointVisible) {
   return function (stream) {
-    let point0, lambda00, phi00, v00, v0, clean, line, first, exit0, lines = [];
+    let point0, lambda00, phi00, v00, v0, clean, line, exit0, rejoin, lines = [];
     return {
       lineStart() {
-        point0 = exit0 = null;
+        point0 = null;
+        exit0 = rejoin = null;
         clean = 1;
         line = [];
       },
@@ -188,8 +181,7 @@ function clipLine(segments, pointVisible) {
             const s = segments[i];
             if (overlap(c, s.bound) && edgeOrVertexCrossing(point0, point, s.from, s.to)) {
               const x = crossingPoint(point0, point, s.from, s.to), p = spherical(x);
-              // the position on the clip edge; the end of a segment is the start of the next one
-              const end = equal(x, s.to);
+              const end = equal(x, s.to); // the end of a segment is the start of the next one
               intersections.push({distance: clipPolygonDistance(point0, x), point: [p[0], p[1], end ? (i + 1) % segments.length : i, end ? 0 : clipPolygonDistance(s.from, x)]});
             }
           }
@@ -199,27 +191,30 @@ function clipLine(segments, pointVisible) {
             for (const {point: p} of intersections) {
               v = !v;
               // a line that comes back where it left has not left
-              if (v) line = lines.length && together(last(lines[lines.length - 1]), p) ? lines.pop() : [p];
-              // drop zero-length pieces (the line only touches the polygon)…
-              else if (!line.every((q) => pointNear(q, p))) line.push(p), lines.push(line);
-              // …but when a ring starts with one, its last piece ends there
-              else if (line === first) exit0 = p;
+              if (v) line = endsAt(lines, p) ? lines.pop() : [p];
+              // drop zero-length pieces (the line only touches the polygon)
+              else if (!line.every((q) => abs(q[0] - p[0]) < 1e-12 && abs(q[1] - p[1]) < 1e-12)) {
+                line.push(p);
+                lines.push(line);
+              }
+              // (a ring that starts with such a piece starts outside: its last piece ends there)
+              else if (v00 && !lines.length) exit0 = p, v00 = false;
             }
           }
           if (v) line.push(close && exit0 ? exit0 : [lambda, phi]);
-          // likewise for a ring that leaves at its end and comes back at its start
-          else if (close && lines.length > 1 && together(last(lines[lines.length - 1]), lines[0][0])) lines.push(lines.pop().concat(lines.shift()));
+          // likewise, a ring that leaves at its end and comes back at its start is rejoined
+          else if (close && lines.length) rejoin = endsAt(lines, lines[0][0]);
         } else {
           v00 = v = pointVisible((lambda00 = lambda), (phi00 = phi));
-          first = v ? (line = [[lambda, phi]]) : null;
+          if (v) line = [[lambda, phi]];
         }
         point0 = point;
         v0 = v;
       },
       // Rejoin first and last segments if there were intersections and the first
-      // and last points were visible (and the first segment was not dropped).
+      // and last points were visible, or if the ring comes back where it left.
       clean() {
-        return clean | ((v00 && v0 && !exit0) << 1);
+        return clean | ((rejoin || (v00 && v0)) << 1);
       }
     };
   };
