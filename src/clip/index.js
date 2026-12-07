@@ -165,7 +165,7 @@ function edgeInside(polygon, a, b) {
     }
   }
   let point, k = 1;
-  do k /= 2, point = spherical(cartesianNormalize(u.map((x, i) => x + (v[i] - x) * k)));
+  do k /= 2, point = spherical(u.map((x, i) => x + (v[i] - x) * k));
   while (k > 1e-9 && polygon.some((ring) => ring.some((p) => pointNear(p, point))));
   return polygonContains(polygon, point);
 }
