@@ -262,6 +262,14 @@ it("clipPolygon reads the last point of a ring of the clip polygon as its first"
   assert(Math.abs(geoArea(clipPolygon(region, triangle)) - geoArea(triangle)) < 1e-12);
 });
 
+it("clipPolygon clips a polygon that is the complement of a ring with a wide edge near a pole", () => {
+  // the subject is the sphere without a ring; the edge from [20, 55] to
+  // [-125, 80] passes near the North pole. The region is inside the subject
+  const region = {type: "Polygon", coordinates: [[[100, -40], [100, -30], [110, -30], [110, -40], [100, -40]]]};
+  const subject = {type: "Polygon", coordinates: [[[20, 55], [-125, 80], [-35, 75], [-15, 55], [20, 55]]]};
+  assert(Math.abs(geoArea(clipPolygon(region, subject)) - geoArea(region)) < 1e-12);
+});
+
 it("a polygon clips itself", () => {
   const square = {type: "Polygon", coordinates: [[[0, 0], [0, 10], [10, 10], [10, 0], [0, 0]]]};
   const plain = geoPath(geoEquirectangular());
