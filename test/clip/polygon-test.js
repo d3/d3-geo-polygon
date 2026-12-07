@@ -215,10 +215,13 @@ it("clipPolygon clips a polygon that shares vertices or parts of edges with the 
   const square = [[0, 0], [0, 10], [10, 10], [10, 0]];
   const rotate = (ring, k) => [...ring.slice(k), ...ring.slice(0, k), ring[k]];
   for (const [region, subject] of [
-    // inside the region, with three vertices in common
+    // inside the region: touches an edge; has three vertices in common
+    [[square], [[[0, 5], [6, 8], [6, 2]]]],
     [[square], [[[10, 10], [10, 0], [0, 0], [5, 5]]]],
     // touches an edge, and crosses another
     [[square], [[[0, 5], [6, 8], [12, 5], [6, 2]]]],
+    // touches an edge of a hole
+    [[[[-30, -30], [-30, 40], [50, 40], [50, -30]], [[-20, -20], [-10, -20], [20, 0], [0, 0], [-20, 0]]], [[[10, 0], [10, 20], [-10, 10]]]],
     // contains the region, which has a vertex on one of its edges
     [[[[-20, 0], [0, 10], [-10, 0]]], [[[-20, 20], [-20, -20], [20, 10]]]],
     // the complement of the region, with one more vertex

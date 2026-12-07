@@ -4,7 +4,7 @@ import {geoContains} from "d3-geo";
 import {abs, atan2, degrees, epsilon, halfPi, max, min, pi} from "../math.js";
 import {cartesian, cartesianCross, cartesianDot, cartesianNormalize, spherical} from "../cartesian.js";
 import {merge} from "d3-array";
-import pointEqual, {pointNear} from "../pointEqual.js";
+import {pointNear} from "../pointEqual.js";
 
 export default function(pointVisible, clipLine, interpolate, [start, next], sort, {clipPoint = false} = {}) {
   if (typeof sort === "undefined") sort = compareIntersection;
@@ -120,7 +120,7 @@ export default function(pointVisible, clipLine, interpolate, [start, next], sort
 
 // A closed segment is a ring drawn whole.
 function closed(segment) {
-  return validSegment(segment) && pointEqual(segment[0], segment[segment.length - 1]);
+  return validSegment(segment) && pointNear(segment[0], segment[segment.length - 1]);
 }
 
 // A segment that stays at one place is not valid.
