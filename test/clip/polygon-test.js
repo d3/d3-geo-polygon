@@ -253,6 +253,15 @@ it("clipPolygon clips a polygon that shares vertices or parts of edges with the 
   }
 });
 
+it("clipPolygon reads the last point of a ring of the clip polygon as its first", () => {
+  // closed up to rounding, as the rings of d3.geoCircle (d3-geo 3.1.2)
+  const region = {type: "Polygon", coordinates: [[[0, 0], [0, 10], [10, 10], [10, 0], [-1e-13, -1e-13]]]};
+  // a line and a polygon through the first vertex
+  assertPieces(clipLine(region, [[-5, -5], [5, 5]]), [[[0, 0], [5, 5]]]);
+  const triangle = {type: "Polygon", coordinates: [[[0, 0], [5, 8], [8, 5], [0, 0]]]};
+  assert(Math.abs(geoArea(clipPolygon(region, triangle)) - geoArea(triangle)) < 1e-12);
+});
+
 it("a polygon clips itself", () => {
   const square = {type: "Polygon", coordinates: [[[0, 0], [0, 10], [10, 10], [10, 0], [0, 0]]]};
   const plain = geoPath(geoEquirectangular());
