@@ -2,4 +2,5 @@
 .DS_Store
 dist/
 node_modules
+.pnpm-store
 npm-debug.log
