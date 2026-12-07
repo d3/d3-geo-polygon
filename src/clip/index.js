@@ -1,11 +1,12 @@
 import clipBuffer from "./buffer.js";
 import clipRejoin from "./rejoin.js";
 import {geoContains} from "d3-geo";
-import {abs, degrees, epsilon, halfPi, pi} from "../math.js";
+import {abs, atan2, degrees, epsilon, halfPi, max, min, pi} from "../math.js";
+import {cartesian, cartesianCross, cartesianDot, cartesianNormalize, spherical} from "../cartesian.js";
 import {merge} from "d3-array";
 import pointEqual, {pointNear} from "../pointEqual.js";
 
-export default function(pointVisible, clipLine, interpolate, [start, next, middle], sort, {clipPoint = false} = {}) {
+export default function(pointVisible, clipLine, interpolate, [start, next], sort, {clipPoint = false} = {}) {
   if (typeof sort === "undefined") sort = compareIntersection;
 
   return function(sink) {
@@ -33,15 +34,13 @@ export default function(pointVisible, clipLine, interpolate, [start, next, middl
         clip.lineStart = lineStart;
         clip.lineEnd = lineEnd;
         segments = merge(segments);
-        // the rings are in radians, and not closed
-        const startInside = maybeInside(polygon, start)
-          && geoContains({type: "Polygon", coordinates: polygon.map(ringDegrees)}, pointDegrees(start));
+        const open = !segments.every(closed);
         if (segments.length) {
           if (!polygonStarted) sink.polygonStart(), polygonStarted = true;
-          clipRejoin(segments, sort, startInside, interpolate, sink);
+          clipRejoin(segments, sort, open && contains(polygon, start), interpolate, sink);
         }
         // no open segment: the clip edge is drawn whole, or not at all
-        if (segments.every(closed) && edgeInside(polygon, start, next, middle, startInside)) {
+        if (!open && edgeInside(polygon, start, next)) {
           if (!polygonStarted) sink.polygonStart(), polygonStarted = true;
           interpolate(null, null, 1, sink);
         }
@@ -136,24 +135,44 @@ function compareIntersection(a, b) {
        - ((b = b.x)[0] < 0 ? b[1] - halfPi - epsilon : halfPi - b[1]);
 }
 
-// Is the clip edge inside a polygon that does not cross it? (The rings are in
-// radians, and not closed.) If its first segment ab is an edge of a ring, their
+// Does the polygon contain the point? (The rings are in radians, and not closed.)
+function contains(polygon, point) {
+  return maybeInside(polygon, point) && geoContains({type: "Polygon", coordinates: polygon.map(ringDegrees)}, pointDegrees(point));
+}
+
+// Is the clip edge inside a polygon that does not cross it? Looks at the first
+// segment ab of the clip edge. If it runs along an edge of a ring, their
 // directions tell. The same: the border is common and must be drawn once, by
 // the clip edge unless the ring is drawn. Opposite: nothing must remain; the
-// clip edge is drawn if the ring is, they cancel. Otherwise test its start a,
-// or the middle of ab if a is a vertex of the polygon.
-function edgeInside(polygon, a, b, middle, startInside) {
-  let vertex = false;
+// clip edge is drawn if the ring is, they cancel. Otherwise tests a point of ab
+// that is not a vertex of the polygon.
+function edgeInside(polygon, a, b) {
+  const u = cartesian(a), v = cartesian(b), normal = cartesianNormalize(cartesianCross(u, v));
+  // on the great circle of ab, a point is at an angle from a, towards b
+  const on = (p) => abs(cartesianDot(normal, p)) < 1e-12;
+  const at = (p) => atan2(cartesianDot(normal, cartesianCross(u, p)), cartesianDot(u, p));
+  const end = at(v);
+  // an edge to the west or to the east of ab cannot run along it
+  const wide = abs(b[0] - a[0]) >= pi, west = min(a[0], b[0]) - 1e-12, east = max(a[0], b[0]) + 1e-12;
   for (const ring of polygon) {
-    for (let i = 0, n = ring.length; i < n; ++i) {
-      if (pointEqual(ring[i], a)) {
-        if (pointEqual(ring[(i + 1) % n], b)) return !ring.drawn;
-        if (pointEqual(ring[(i + n - 1) % n], b)) return !!ring.drawn;
-        vertex = true;
+    let p = ring[ring.length - 1];
+    for (const q of ring) {
+      if (wide || abs(q[0] - p[0]) >= pi || (max(p[0], q[0]) >= west && min(p[0], q[0]) <= east)) {
+        const cp = cartesian(p), cq = cartesian(q);
+        if (on(cp) && on(cq)) {
+          // the edge pq (the short way) runs along ab if they overlap
+          let s = at(cp), t = at(cq);
+          if (s < t - pi) s += 2 * pi; else if (t < s - pi) t += 2 * pi;
+          if (min(end, max(s, t)) - max(0, min(s, t)) > 1e-12) return s < t ? !ring.drawn : !!ring.drawn;
+        }
       }
+      p = q;
     }
   }
-  return vertex ? geoContains({type: "Polygon", coordinates: polygon.map(ringDegrees)}, pointDegrees(middle)) : startInside;
+  let point, k = 1;
+  do k /= 2, point = spherical(cartesianNormalize(u.map((x, i) => x + (v[i] - x) * k)));
+  while (k > 1e-9 && polygon.some((ring) => ring.some((p) => pointNear(p, point))));
+  return contains(polygon, point);
 }
 
 // A clockwise (small) polygon whose edges cross neither the point’s longitude

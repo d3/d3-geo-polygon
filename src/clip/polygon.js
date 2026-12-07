@@ -27,7 +27,7 @@ export default function (geometry) {
         pointVisible,
         clipLine(segments, pointVisible),
         interpolate(segments, ring),
-        [ring[0], ring[1], spherical(cartesianNormalize(segments[0].bound.center))], // the first segment of the clip edge, and its middle
+        [ring[0], ring.find((p) => !pointEqual(p, ring[0]))], // the start of the clip edge, and its next vertex
         clipPolygonSort,
         {clipPoint}
       );

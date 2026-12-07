@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import {it} from "vitest";
 import { geoClipPolygon } from "d3-geo-polygon";
-import { geoArea, geoEquirectangular, geoPath, geoStream } from "d3-geo";
+import { geoArea, geoContains, geoEquirectangular, geoPath, geoStream, geoTransform } from "d3-geo";
 
 it("clipPolygon clips line", () => {
   const clipPolygon = geoClipPolygon({
@@ -195,6 +195,55 @@ it("clipPolygon clips a polygon inside the clip polygon that shares a part of an
   const plain = geoPath(geoEquirectangular());
   const clipped = geoPath(geoEquirectangular().preclip(geoClipPolygon(region)));
   assert(Math.abs(clipped.area(subject) - plain.area(subject)) < 1e-6);
+});
+
+// the polygons drawn (in degrees), as a MultiPolygon
+function clipPolygon(region, subject) {
+  const radians = Math.PI / 180, coordinates = [];
+  const stream = geoClipPolygon(region)({
+    polygonStart() { coordinates.push([]); },
+    lineStart() { coordinates.at(-1).push([]); },
+    point(x, y) { coordinates.at(-1).at(-1).push([x / radians, y / radians]); },
+    lineEnd() { coordinates.at(-1).at(-1).push(coordinates.at(-1).at(-1)[0]); },
+    polygonEnd() {}
+  });
+  geoStream(subject, geoTransform({point(x, y) { this.stream.point(x * radians, y * radians); }}).stream(stream));
+  return {type: "MultiPolygon", coordinates};
+}
+
+it("clipPolygon clips a polygon that shares vertices or parts of edges with the clip polygon", () => {
+  const square = [[0, 0], [0, 10], [10, 10], [10, 0]];
+  const rotate = (ring, k) => [...ring.slice(k), ...ring.slice(0, k), ring[k]];
+  for (const [region, subject] of [
+    // inside the region, with three vertices in common
+    [[square], [[[10, 10], [10, 0], [0, 0], [5, 5]]]],
+    // touches an edge, and crosses another
+    [[square], [[[0, 5], [6, 8], [12, 5], [6, 2]]]],
+    // contains the region, which has a vertex on one of its edges
+    [[[[-20, 0], [0, 10], [-10, 0]]], [[[-20, 20], [-20, -20], [20, 10]]]],
+    // the complement of the region, with one more vertex
+    [[[[-10, -10], [-10, -20], [0, -20]]], [[[0, -20], [-10, -20], [-10, -15], [-10, -10]]]],
+    // inside the region (the complement of a triangle); an edge 175° long starts
+    // in the middle of the first edge of the region, and runs along it
+    [[[[0, 0], [40, 0], [20, 20]]], [[[10, 0], [-175, 0], [60, -30]]]]
+  ]) {
+    // whatever the first vertex of each ring
+    for (let i = 0; i < 6; ++i) {
+      for (let j = 0; j < 6; ++j) {
+        const r = {type: "Polygon", coordinates: region.map((ring) => rotate(ring, i % ring.length))};
+        const s = {type: "Polygon", coordinates: subject.map((ring) => rotate(ring, j % ring.length))};
+        const clipped = clipPolygon(r, s);
+        const message = JSON.stringify([r.coordinates, s.coordinates, clipped.coordinates]);
+        assert(clipped.coordinates.flat().every((ring) => ring.length > 3), message);
+        // a point is drawn if and only if it is in the region and in the subject
+        for (let x = -27.3; x < 30; x += 5) {
+          for (let y = -26.1; y < 30; y += 5) {
+            assert.strictEqual(geoContains(clipped, [x, y]), geoContains(r, [x, y]) && geoContains(s, [x, y]), message);
+          }
+        }
+      }
+    }
+  }
 });
 
 it("a polygon clips itself", () => {
