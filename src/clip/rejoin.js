@@ -1,4 +1,4 @@
-import pointEqual from "../pointEqual.js";
+import {pointNear} from "../pointEqual.js";
 
 function Intersection(point, points, other, entry) {
   this.x = point;
@@ -25,7 +25,7 @@ export default function(segments, compareIntersection, startInside, interpolate,
     // If the first and last points of a segment are coincident, then treat as a
     // closed ring. TODO if all rings are closed, then the winding order of the
     // exterior ring should be checked.
-    if (pointEqual(p0, p1)) {
+    if (pointNear(p0, p1)) {
       stream.lineStart();
       for (let i = 0; i < n; ++i) stream.point((p0 = segment[i])[0], p0[1]);
       stream.lineEnd();
