@@ -1,5 +1,5 @@
 import {acos, cos, degrees, epsilon, pi, radians} from "./math.js";
-import {cartesian, cartesianCross, cartesianDot, cartesianEqual, cartesianNormalize, spherical} from "./cartesian.js";
+import {cartesian, cartesianCross, cartesianDot, cartesianEqual, spherical} from "./cartesian.js";
 
 class intersectSegment {
   constructor(from, to) {
@@ -28,7 +28,12 @@ function intersect(a, b) {
   // Slightly faster lookup when there is no intersection
   if (!intersectNear(a, b)) return;
 
-  const axb = cartesianNormalize(cartesianCross(a.normal, b.normal));
+  // the great circles of a and b cross at axb and at its antipode; the tests
+  // below and spherical work with any length of this vector
+  const axb = cartesianCross(a.normal, b.normal);
+
+  // arcs on the same great circle do not cross at a single point
+  if (axb.every((d) => d === 0)) return;
   
   const a0 = cartesianDot(axb, a.fromNormal);
   const a1 = cartesianDot(axb, a.toNormal);
