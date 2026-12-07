@@ -1,7 +1,8 @@
-import {asin, atan2, cos, degrees, epsilon2, radians, sin, hypot} from "./math.js";
+import {atan2, cos, degrees, epsilon2, radians, sin, hypot} from "./math.js";
 
+// The point can be any positive multiple of a unit vector.
 export function spherical(cartesian) {
-  return [atan2(cartesian[1], cartesian[0]), asin(cartesian[2])];
+  return [atan2(cartesian[1], cartesian[0]), atan2(cartesian[2], hypot(cartesian[0], cartesian[1]))];
 }
 
 export function sphericalDegrees(cartesian) {

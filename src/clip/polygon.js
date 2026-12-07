@@ -2,7 +2,7 @@ import {pairs} from "d3-array";
 import {geoTransform} from "d3-geo";
 import clip from "./index.js";
 import {abs, atan2, cos, radians, round, sign, sin, sqrt} from "../math.js";
-import {cartesian, cartesianCross, cartesianDot, cartesianNormalize, spherical} from "../cartesian.js";
+import {cartesian, cartesianCross, cartesianDot, spherical} from "../cartesian.js";
 import {edgeOrVertexCrossing, equal, loopContains} from "../predicates.js";
 import pointEqual from "../pointEqual.js";
 
@@ -138,8 +138,7 @@ function crossingPoint(a, b, c, d) {
   for (const p of [a, b]) if (equal(p, c) || equal(p, d)) return p;
   const m = cartesianCross(a, b), n = cartesianCross(c, d), x = cartesianCross(m, n);
   if (cartesianDot(x, x) > 1e-24 * cartesianDot(m, m) * cartesianDot(n, n)) {
-    const y = cartesianNormalize(x);
-    return cartesianDot(y, a) + cartesianDot(y, b) < 0 ? y.map((v) => -v) : y;
+    return cartesianDot(x, a) + cartesianDot(x, b) < 0 ? x.map((v) => -v) : x;
   }
   const on = (p, from, to) => clipPolygonDistance(from, p) + clipPolygonDistance(p, to) <= clipPolygonDistance(from, to) + 1e-12;
   for (const p of [c, d, a, b]) if (on(p, a, b) && on(p, c, d)) return p;
