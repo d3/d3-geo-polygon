@@ -197,11 +197,13 @@ function clipLine(segments, pointVisible) {
                 line.push(p);
                 lines.push(line);
               }
-              // (a ring that starts with such a piece starts outside: its last piece ends there)
+              // (a ring that starts with such a piece starts outside)
               else if (v00 && !lines.length) exit0 = p, v00 = false;
             }
           }
-          if (v) line.push(close && exit0 ? exit0 : [lambda, phi]);
+          // and when the ring closes, it leaves at the same place
+          if (v && close && exit0) v = false, line.push(exit0), lines.push(line);
+          if (v) line.push([lambda, phi]);
           // likewise, a ring that leaves at its end and comes back at its start is rejoined
           else if (close && lines.length) rejoin = endsAt(lines, lines[0][0]);
         } else {
