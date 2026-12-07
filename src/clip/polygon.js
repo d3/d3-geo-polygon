@@ -181,7 +181,7 @@ function clipLine(segments, pointVisible) {
             const s = segments[i];
             if (overlap(c, s.bound) && edgeOrVertexCrossing(point0, point, s.from, s.to)) {
               const x = crossingPoint(point0, point, s.from, s.to), p = spherical(x);
-              const end = equal(x, s.to); // the end of a segment is the start of the next one
+              const end = clipPolygonDistance(x, s.to) < 1e-12; // the end of a segment is the start of the next one
               intersections.push({distance: clipPolygonDistance(point0, x), point: [p[0], p[1], end ? (i + 1) % segments.length : i, end ? 0 : clipPolygonDistance(s.from, x)]});
             }
           }
