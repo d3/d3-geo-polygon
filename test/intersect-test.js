@@ -44,6 +44,10 @@ it("spherical intersections", function () {
 
   assert(!geoIntersectArc([p[2], p[1]], [p[0], p[3]]));
 
+  // arcs that overlap on the same great circle
+  assert(!geoIntersectArc([[0, 0], [10, 0]], [[5, 0], [15, 0]]));
+  assert(!geoIntersectArc([[0, 0], [10, 0]], [[2, 0], [8, 0]]));
+
   assertInDelta(
     geoIntersectArc(
       [
