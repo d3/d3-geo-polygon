@@ -228,6 +228,8 @@ it("clipPolygon clips a polygon that shares vertices or parts of edges with the 
     [[[[-10, -10], [-10, -20], [0, -20]]], [[[0, -20], [-10, -20], [-10, -15], [-10, -10]]]],
     // crosses the region, and has two vertices in common
     [[[[20, -20], [10, -20], [0, -20], [-10, 20], [10, 0], [20, 0]]], [[[20, -20], [-20, -10], [-10, 20], [0, 10]]]],
+    // crosses the region, with an edge through one of its vertices
+    [[[[20, -10], [20, 10], [10, 20], [0, -10]]], [[[0, 0], [20, -20], [0, -20]]]],
     // inside the region (the complement of a triangle); an edge 175° long starts
     // in the middle of the first edge of the region, and runs along it
     [[[[0, 0], [40, 0], [20, 20]]], [[[10, 0], [-175, 0], [60, -30]]]]
