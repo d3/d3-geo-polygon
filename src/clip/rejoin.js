@@ -1,3 +1,5 @@
+import pointEqual from "../pointEqual.js";
+
 function Intersection(point, points, other, entry) {
   this.x = point;
   this.z = points;
@@ -9,16 +11,27 @@ function Intersection(point, points, other, entry) {
 
 // A generalized polygon clipping algorithm: given a polygon that has been cut
 // into its visible line segments, and rejoins the segments by interpolating
-// along the clip edge. startInside() tells whether the start of the clip edge
-// is inside the polygon.
+// along the clip edge.
 export default function(segments, compareIntersection, startInside, interpolate, stream) {
   const subject = [];
   const clip = [];
 
   segments.forEach((segment) => {
-    const n = segment.length - 1;
-    if (n <= 0) return;
-    const p0 = segment[0], p1 = segment[n];
+    let n;
+    if ((n = segment.length - 1) <= 0) return;
+    let p0 = segment[0];
+    const p1 = segment[n];
+    
+    // If the first and last points of a segment are coincident, then treat as a
+    // closed ring. TODO if all rings are closed, then the winding order of the
+    // exterior ring should be checked.
+    if (pointEqual(p0, p1)) {
+      stream.lineStart();
+      for (let i = 0; i < n; ++i) stream.point((p0 = segment[i])[0], p0[1]);
+      stream.lineEnd();
+      return;
+    }
+    
     let x;
     subject.push(x = new Intersection(p0, segment, null, true));
     clip.push(x.o = new Intersection(p0, null, x, false));
@@ -32,12 +45,11 @@ export default function(segments, compareIntersection, startInside, interpolate,
   link(subject);
   link(clip);
 
-  // After a segment ends, the clip edge is inside the polygon until the next
-  // segment starts: the ends and the starts alternate along the clip edge. If
+  // The ends and the starts of the segments alternate along the clip edge. If
   // they do not (the polygon crosses itself), alternate from the start.
-  if (clip.some((c) => c.e === c.n.e)) {
-    startInside = startInside();
-    for (const c of clip) c.e = startInside = !startInside;
+  if (!clip.some((c) => c.e === c.n.e)) startInside = !clip[0].e;
+  for (let i = 0, n = clip.length; i < n; ++i) {
+    clip[i].e = startInside = !startInside;
   }
 
   let start = subject[0],
