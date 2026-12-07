@@ -82,9 +82,12 @@ function hasArea(ring = []) {
   return ring.some((p) => !pointEqual(p, a) && !pointEqual(p, b));
 }
 
-// wrap longitudes to [-180°, 180°], as d3-geo does for the clipped geometries
+// wrap longitudes to [-180°, 180°], as d3-geo does for the clipped geometries;
+// the last point of a ring is its first, whatever its coordinates
 function ringRadians(ring) {
-  return ring.map(([x, y]) => [(abs(x) > 180 ? x - round(x / 360) * 360 : x) * radians, y * radians]);
+  ring = ring.map(([x, y]) => [(abs(x) > 180 ? x - round(x / 360) * 360 : x) * radians, y * radians]);
+  ring[ring.length - 1] = ring[0];
+  return ring;
 }
 
 // The bounding sphere of the arc from a to b (unit vectors); its diameter is the chord [a, b].
