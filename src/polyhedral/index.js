@@ -1,7 +1,8 @@
 import {least} from "d3-array";
 import {geoArea, geoBounds as bounds, geoCentroid as centroid, geoInterpolate as interpolate, geoProjection as projection} from "d3-geo";
 import clipPolygon from "../clip/polygon.js";
-import {abs, degrees, epsilon, radians} from "../math.js";
+import {cartesianDegrees, cartesianDot} from "../cartesian.js";
+import {abs, degrees, epsilon, min, pi, radians} from "../math.js";
 import matrix, {multiply, inverse} from "./matrix.js";
 import pointEqual from "../pointEqual.js";
 
@@ -79,10 +80,13 @@ export default function(tree, face) {
 
   // A point on the edge of a face can be assigned to a neighboring face by
   // rounding; accept it if it is in the face once moved slightly towards the
-  // face’s centroid.
+  // face’s centroid. Skip the points that are farther from the centroid than all
+  // the vertices of the face, even after that move (shorter than π ε): they are
+  // not in the face, if the face function agrees with the face’s polygon.
   function faceInvertNear(candidates) {
     for (const [node, p] of candidates) {
-      if (node === faceDegrees(interpolate(p, node.centroid)(epsilon))) return p;
+      if (cartesianDot(node.axis, cartesianDegrees(p)) >= node.cosRadius - pi * epsilon
+          && node === faceDegrees(interpolate(p, node.centroid)(epsilon))) return p;
     }
   }
 
@@ -97,11 +101,15 @@ export default function(tree, face) {
   const geometry = {type: "MultiPolygon", coordinates: [[p]]};
   outline({point: (lambda, phi) => p.push([lambda, phi])}, tree);
   p.push(p[0]);
-  // the faces’ inverse transforms and projected centroids, for the inverse
+  // the faces’ inverse transforms and projected centroids, for the inverse; the
+  // centroids in cartesian coordinates, and the cosine of the angle to the
+  // farthest vertex
   for (const node of nodes) {
-    const t = node.transform, c = node.project(node.centroid);
+    const t = node.transform, c = node.project(node.centroid), a = cartesianDegrees(node.centroid);
     node.inverse = t && inverse(t);
     node.center = t ? [t[0] * c[0] + t[1] * c[1] + t[2], t[3] * c[0] + t[4] * c[1] + t[5]] : c;
+    node.axis = a;
+    node.cosRadius = min(...node.face.map((v) => cartesianDot(a, cartesianDegrees(v))));
   }
   proj.preclip(clipPolygon(geometry).clipPoint(geoArea(geometry) < 4 * Math.PI - 0.1));
   proj.tree = function() { return tree; };
