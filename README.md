@@ -89,7 +89,7 @@ Returns a polyhedral projection based on the *polygons*, arranged in a tree.
 
 The tree is specified by passing *parents*, an array of indices indicating the parent of each face. The root of the tree is the first face without a parent (with the array typically specifying -1).
 
-*polygons* are a GeoJSON FeatureCollection of geoVoronoi cells, which should indicate the corresponding sites (see [d3-geo-voronoi](https://github.com/Fil/d3-geo-voronoi)). An optional [_faceProjection_](#geoPolyhedral) is passed to d3.geoPolyhedral() -- note that the gnomonic projection on the polygons’ sites is the only faceProjection that works in the general case.
+*polygons* are a GeoJSON FeatureCollection of geoVoronoi cells, which should indicate the corresponding sites (see [d3-geo-voronoi](https://github.com/Fil/d3-geo-voronoi)). An optional [_faceProjection_](#geoPolyhedral) is passed to d3.geoPolyhedral() -- note that the gnomonic projection on the polygons’ sites is the only faceProjection that works in the general case; [d3.geoSnyderEqualArea](#geoSnyderEqualArea) works when the faces are regular polygons of the same size.
 
 The .<b>parents</b>([<i>parents</i>]), .<b>polygons</b>([<i>polygons</i>]), .<b>faceProjection</b>([<i>faceProjection</i>]) set and read the corresponding options. Use <i>.faceFind(voronoi.find)</i> for faster results.
 
@@ -122,6 +122,20 @@ The deltoidal hexecontahedral projection.
 [<picture><source media="(prefers-color-scheme: dark)" srcset="https://d3.github.io/d3-geo-polygon/snapshots/icosahedral-dark.png"><img width="480" alt="world map" src="https://d3.github.io/d3-geo-polygon/snapshots/icosahedral.png"></picture>](https://observablehq.com/@fil/icosahedral-projections)
 
 The icosahedral projection.
+
+<a href="#geoIsea" name="geoIsea">#</a> d3.<b>geoIsea</b>() · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/isea.js), [Examples](https://observablehq.com/@toja/equal-area-polyhedral-globes)
+
+[<picture><source media="(prefers-color-scheme: dark)" srcset="https://d3.github.io/d3-geo-polygon/snapshots/isea-dark.png"><img width="480" alt="world map" src="https://d3.github.io/d3-geo-polygon/snapshots/isea.png"></picture>](https://observablehq.com/@toja/equal-area-polyhedral-globes)
+
+The Icosahedral Snyder Equal Area (ISEA) projection: Snyder’s equal-area projection on the faces of the icosahedron, in the orientation of the ISEA discrete global grids. One corner is at 58.2825°N 11.25°E, and the North Pole is at the middle of an edge. Implemented by Torben Jansen.
+
+<a href="#geoSnyderEqualArea" name="geoSnyderEqualArea">#</a> d3.<b>geoSnyderEqualArea</b>(<i>face</i>) · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/snyderEqualArea.js), [Examples](https://observablehq.com/@toja/equal-area-polyhedral-globes)
+
+Snyder’s equal-area projection of one face of a regular polyhedron (John P. Snyder, “An Equal-Area Map Projection for Polyhedral Globes,” _Cartographica_ 29(1), 1992). Pass it as the *faceProjection* of a polyhedral projection to make it equal-area, for example:
+
+```js run=false
+const projection = geoDodecahedral().faceProjection(geoSnyderEqualArea);
+```
 
 <a href="#geoAirocean" name="geoAirocean">#</a> d3.<b>geoAirocean</b>() · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/airocean.js), [Examples](https://observablehq.com/@fil/airocean-projection)
 

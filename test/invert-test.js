@@ -9,6 +9,7 @@ import {
   geoCubic,
   geoDodecahedral,
   geoIcosahedral,
+  geoIsea,
   geoImago,
   geoImagoBlock,
   geoPolyhedralButterfly,
@@ -88,6 +89,10 @@ it("inverse Cox", function () {
   // the points outside the triangle have no inverse
   assert.strictEqual(projection.invert([0, 0]), null);
   assert.strictEqual(projection.invert([200, 250]), null);
+});
+
+it("inverse Isea", function () {
+  assertInverseGrid(geoIsea(), 5);
 });
 
 it("inverse Imago, tetrahedralLee", function () {
