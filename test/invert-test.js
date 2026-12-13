@@ -5,6 +5,7 @@ import {
   geoAirocean,
   geoCahillKeyes,
   geoComplexLog,
+  geoCox,
   geoCubic,
   geoDodecahedral,
   geoIcosahedral,
@@ -79,6 +80,14 @@ it("inverse polyhedral, when the tree does not hold all the faces", function () 
   for (let y = 0; y <= 500; y += 50) {
     for (let x = 0; x <= 960; x += 60) projection.invert([x, y]);
   }
+});
+
+it("inverse Cox", function () {
+  const projection = geoCox();
+  assertInverseGrid(projection, 5);
+  // the points outside the triangle have no inverse
+  assert.strictEqual(projection.invert([0, 0]), null);
+  assert.strictEqual(projection.invert([200, 250]), null);
 });
 
 it("inverse Imago, tetrahedralLee", function () {
