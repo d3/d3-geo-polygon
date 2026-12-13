@@ -1,8 +1,8 @@
 import { geoProjection as projection, geoStream } from "d3-geo";
 import { greatest } from "d3-array";
-import { asin, degrees, epsilon, sqrt } from "./math.js";
+import { abs, asin, degrees, epsilon, epsilon2, sqrt } from "./math.js";
 import { lagrangeRaw } from "./lagrange.js";
-import { complexAdd, complexMul, complexNorm2, complexPow } from "./complex.js";
+import { complexAdd, complexMul, complexNorm2, complexPow, complexSub } from "./complex.js";
 
 // w1 = gamma(1/n) * gamma(1 - 2/n) / n / gamma(1 - 1/n)
 // https://blocks.roadtolarissa.com/Fil/852557838117687bbd985e4b38ff77d4
@@ -76,6 +76,29 @@ export function coxRaw(lambda, phi) {
   const t = sm_1([s[1] / 2, s[0] / 2]);
   return [t[1], t[0]];
 }
+
+// sm maps the triangle to the disc: solve sm_1(s) = z by Newton’s method; the
+// derivative of sm_1 is 1 / (1 - s^3)^(2/3). Start from the leading term near
+// the closest corner: z ≈ (w1 - F0[0] y^(1/3)) rot², with y = 1 - rot s.
+function sm(z) {
+  const rot = greatest(rotations, (r) => complexMul(z, r)[0]);
+  const c = complexMul(complexSub(w1, complexMul(z, rot)), [1 / F0[0], 0]);
+  let s = complexMul(complexSub([1, 0], complexMul(complexMul(c, c), c)), complexMul(rot, rot)), e;
+  for (let i = 0; i < 30 && complexNorm2(s) < 4; ++i) { // stop if it diverges
+    e = complexSub(sm_1(s), z);
+    if (abs(e[0]) < epsilon2 && abs(e[1]) < epsilon2) return s;
+    const s3 = complexMul(complexMul(s, s), s);
+    s = complexSub(s, complexMul(e, complexPow([1 - s3[0], -s3[1]], [2 / 3, 0])));
+  }
+  // where sm_1 switches corners, it jumps by up to 1e-7
+  if (e && abs(e[0]) < epsilon && abs(e[1]) < epsilon) return s;
+}
+
+// a point outside the triangle comes from outside the disc, or from nowhere
+coxRaw.invert = function (x, y) {
+  const s = sm([y, x]);
+  return s && complexNorm2(s) <= 1 + epsilon ? lagrange1_2.invert(2 * s[1], 2 * s[0]) : null;
+};
 
 // the Sphere should go *exactly* to the vertices of the triangles
 // because they are singular points
