@@ -1,8 +1,8 @@
-import {least} from "d3-array";
+import {extent, least} from "d3-array";
 import {geoArea, geoBounds as bounds, geoCentroid as centroid, geoInterpolate as interpolate, geoProjection as projection} from "d3-geo";
 import clipPolygon from "../clip/polygon.js";
 import {cartesianDegrees, cartesianDot} from "../cartesian.js";
-import {abs, degrees, epsilon, min, pi, radians} from "../math.js";
+import {abs, degrees, epsilon, max, min, pi, radians} from "../math.js";
 import matrix, {multiply, inverse} from "./matrix.js";
 import pointEqual from "../pointEqual.js";
 
@@ -66,6 +66,7 @@ export default function(tree, face) {
       const node = next || nodes[i++];
       next = null;
       if (tried.has(node)) continue;
+      if (tried.size === 2 && !inOutline(x, y)) return; // two faces failed: is the point on the map?
       tried.add(node);
       const invert = node.project.invert, t = node.inverse;
       const p = invert && invert(t ? [t[0] * x + t[1] * y + t[2], t[3] * x + t[4] * y + t[5]] : [x, y]);
@@ -111,7 +112,38 @@ export default function(tree, face) {
     node.axis = a;
     node.cosRadius = min(...node.face.map((v) => cartesianDot(a, cartesianDegrees(v))));
   }
-  proj.preclip(clipPolygon(geometry).clipPoint(geoArea(geometry) < 4 * Math.PI - 0.1));
+  const clip = clipPolygon(geometry).clipPoint(geoArea(geometry) < 4 * Math.PI - 0.1);
+  proj.preclip(clip);
+
+  // Whether a point of the plane is on the map: inside the outline of the map,
+  // resampled to within 1e-6, or near it, within epsilon of the map’s size, as
+  // the clipping polygon is moved into the faces by epsilon (see outline).
+  let rings, tolerance2;
+  function inOutline(x, y) {
+    if (!rings) {
+      const [xc, yc] = forward(0, 0); // d3 centers the plane on [0°, 0°]
+      let ring;
+      rings = [];
+      projection(forward).scale(1).translate([0, 0]).precision(1e-6).preclip(clip).stream({
+        polygonStart() {}, polygonEnd() {}, lineEnd() {},
+        lineStart() { rings.push(ring = []); },
+        point(x, y) { ring.push([x + xc, y - yc]); }
+      }).sphere();
+      const [x0, x1] = extent(rings.flat(), (d) => d[0]), [y0, y1] = extent(rings.flat(), (d) => d[1]);
+      tolerance2 = (epsilon * max(x1 - x0, y1 - y0)) ** 2;
+    }
+    let inside = false, d2 = Infinity;
+    for (const ring of rings) {
+      for (let i = 0, n = ring.length, [x0, y0] = ring[n - 1]; i < n; ++i) {
+        const [x1, y1] = ring[i], dx = x1 - x0, dy = y1 - y0;
+        const t = max(0, min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy) || 0));
+        if ((y1 > y) !== (y0 > y) && x < x0 + dx * (y - y0) / dy) inside = !inside;
+        d2 = min(d2, (x - x0 - t * dx) ** 2 + (y - y0 - t * dy) ** 2);
+        x0 = x1, y0 = y1;
+      }
+    }
+    return inside || d2 < tolerance2;
+  }
   proj.tree = function() { return tree; };
   
   return proj;
