@@ -27,6 +27,11 @@ export default function(a, b) {
   ])));
 }
 
+// Applies a transform matrix (or none) to a point.
+export function apply(t, p) {
+  return t ? [t[0] * p[0] + t[1] * p[1] + t[2], t[3] * p[0] + t[4] * p[1] + t[5]] : p;
+}
+
 // Inverts a transform matrix.
 export function inverse(m) {
   const k = 1 / (m[0] * m[4] - m[1] * m[3]);
