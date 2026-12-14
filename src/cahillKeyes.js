@@ -468,7 +468,7 @@ export function cahillKeyesRaw(mg) {
       l = l15 + (p - 15) * (lT + lM + lF - l15) / 58;
     return (l <= lT)
       // on torrid segment
-      ? interpolate(l, lT, jointE(m), jointF(m))
+      ? interpolate(l, lT, jointE(m), jointT(m))
       : (l <= lT + lM)
         // on middle segment
         ? interpolate(l - lT, lM, jointT(m), jointF(m))
