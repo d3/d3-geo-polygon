@@ -3,6 +3,7 @@
 
 import {fsum} from "d3-array";
 import {cartesianCross, cartesianDot, cartesianNormalize} from "./cartesian.js";
+import {abs} from "./math.js";
 
 // Exact arithmetic: products are split into exact pairs (Dekker), and fsum is
 // exact up to its final rounding, so the sign of its result is exact.
@@ -32,10 +33,10 @@ function det3(a, b, c) {
   const b0c1 = b[0] * c[1], b1c0 = b[1] * c[0];
   const d = a[0] * (b1c2 - b2c1) + a[1] * (b2c0 - b0c2) + a[2] * (b0c1 - b1c0);
   const permanent =
-    Math.abs(a[0]) * (Math.abs(b1c2) + Math.abs(b2c1)) +
-    Math.abs(a[1]) * (Math.abs(b2c0) + Math.abs(b0c2)) +
-    Math.abs(a[2]) * (Math.abs(b0c1) + Math.abs(b1c0));
-  if (Math.abs(d) > errbound3 * permanent) return Math.sign(d);
+    abs(a[0]) * (abs(b1c2) + abs(b2c1)) +
+    abs(a[1]) * (abs(b2c0) + abs(b0c2)) +
+    abs(a[2]) * (abs(b0c1) + abs(b1c0));
+  if (abs(d) > errbound3 * permanent) return Math.sign(d);
   // six products, each exactly the sum of four numbers
   const terms = [];
   for (const [s, i, j, k] of [[1, 0, 1, 2], [-1, 0, 2, 1], [1, 1, 2, 0], [-1, 1, 0, 2], [1, 2, 0, 1], [-1, 2, 1, 0]]) {
@@ -104,7 +105,7 @@ function orderedCCW(a, b, c, o) {
 
 // S2::Ortho
 function ortho(a) {
-  const x = Math.abs(a[0]), y = Math.abs(a[1]), z = Math.abs(a[2]);
+  const x = abs(a[0]), y = abs(a[1]), z = abs(a[2]);
   let k = (x > y ? (x > z ? 0 : 2) : y > z ? 1 : 2) - 1;
   if (k < 0) k = 2;
   const t = [0.012, 0.0053, 0.00457];
