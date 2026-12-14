@@ -14,43 +14,21 @@ import { abs, sin, cos, pi, exp, atan2 } from "./math.js";
 import { complexMul, complexLogHypot } from "./complex.js";
 import clipPolygon from "./clip/polygon.js";
 
-// Default planar projection and cutoff latitude, see below for an explanation of these settings.
-const DEFAULT_PLANAR_PROJECTION_RAW = azimuthalEqualAreaRaw;
-const DEFAULT_CUTOFF_LATITUDE = -0.05;
-
 // Offset used to prevent logarithm of 0.
 const CARTESIAN_OFFSET = 1e-10;
 
-// Projection parameters for the default 960x500 projection area.
-const DEFAULT_PROJECTION_PARAMS = {
-  angle: 90,
-  center: [0, 5.022570623227068],
-  scale: 79.92959180396787,
-  translate: [479.9999905630355, 250.35977064160338]
-}
+// Rotations by -90° and 90° in the complex plane (not exact).
+const rotateMinus90 = [cos(-pi / 2), sin(-pi / 2)];
+const rotate90 = [cos(pi / 2), sin(pi / 2)];
 
-// Vertices of the clipping polygon in spherical coordinates.
-// It contains the whole world except a small strip along longitude 0/180 crossing the south pole.
-const CLIP_POLY_SPHERICAL = [
-  [-180, -1e-4],
-  [180, -1e-4],
-  [1e-4, DEFAULT_CUTOFF_LATITUDE],
-  [-1e-4, DEFAULT_CUTOFF_LATITUDE]
-]
-
-// Clipping polygon precision.
-const N_SIDE = 5;    
-const N_BOTTOM = 50; 
-
-
-export function complexLogRaw(planarProjectionRaw = DEFAULT_PLANAR_PROJECTION_RAW) {
+export function complexLogRaw(planarProjectionRaw = azimuthalEqualAreaRaw) {
   function forward(lambda, phi) {
     // Project on plane.
     // Interpret projected point on complex plane.
     const azi1 = planarProjectionRaw(lambda, phi);
 
     // Rotate by -90 degrees in complex plane so the following complex log projection will be horizontally centered
-    const aziComp = complexMul(azi1, [cos(-pi / 2), sin(-pi / 2)]);
+    const aziComp = complexMul(azi1, rotateMinus90);
 
     // Small offset to prevent logarithm of 0.
     if (aziComp[0] == 0 && aziComp[1] == 0) {
@@ -67,7 +45,7 @@ export function complexLogRaw(planarProjectionRaw = DEFAULT_PLANAR_PROJECTION_RA
     const inv1 = [exp(x) * cos(y), exp(x) * sin(y)];
 
     // Undo rotation.
-    const invLogComp = complexMul(inv1, [cos(pi / 2), sin(pi / 2)]);
+    const invLogComp = complexMul(inv1, rotate90);
 
     // Invert azimuthal equal area.
     return planarProjectionRaw.invert(invLogComp[0], invLogComp[1]);
@@ -77,18 +55,19 @@ export function complexLogRaw(planarProjectionRaw = DEFAULT_PLANAR_PROJECTION_RA
   return forward;
 }
 
-
-export default function(planarProjectionRaw = DEFAULT_PLANAR_PROJECTION_RAW, cutoffLatitude = DEFAULT_CUTOFF_LATITUDE) {
+// planarProjectionRaw: the projection used to project onto the complex plane.
+// cutoffLatitude: the latitude relative to the projection center at which to
+// cut off (clip) the projection; lower values result in more detail around the
+// projection center. Value must be < 0 because complex log projects the origin
+// to infinity.
+export default function(planarProjectionRaw = azimuthalEqualAreaRaw, cutoffLatitude = -0.05) {
   const mutator = projectionMutator(complexLogRaw);
   const projection = mutator(planarProjectionRaw);
 
-  // Projection used to project onto the complex plane.
   projection.planarProjectionRaw = function(_) {
     return arguments.length ? clipped(mutator(planarProjectionRaw = _)) : planarProjectionRaw;
   }
 
-  // Latitude relative to the projection center at which to cutoff/clip the projection, lower values result in more detail around the projection center.
-  // Value must be < 0 because complex log projects the origin to infinity.
   projection.cutoffLatitude = function(_) {
     return arguments.length ? (cutoffLatitude = _, clipped(mutator(planarProjectionRaw))) : cutoffLatitude;
   }
@@ -101,22 +80,24 @@ export default function(planarProjectionRaw = DEFAULT_PLANAR_PROJECTION_RAW, cut
     const rotate = projection.rotate();
 
     projection
-      .angle(DEFAULT_PROJECTION_PARAMS.angle)
+      .angle(90)
       .scale(1)
       .center([0, 0])
       .rotate([0, 0])
       .translate([0, 0])
       .preclip();
 
-    // These are corner vertices of a rectangle in the projected complex log view.
-    const topLeft = projection(CLIP_POLY_SPHERICAL[0]);
-    const topRight = projection(CLIP_POLY_SPHERICAL[1]);
-    const bottomRight = projection([CLIP_POLY_SPHERICAL[2][0], cutoffLatitude]);
-    const bottomLeft = projection([CLIP_POLY_SPHERICAL[3][0], cutoffLatitude]);    
+    // These are corner vertices of a rectangle in the projected complex log
+    // view. The clip polygon contains the whole world except a small strip
+    // along longitude 0/180 crossing the south pole.
+    const topLeft = projection([-180, -1e-4]);
+    const topRight = projection([180, -1e-4]);
+    const bottomRight = projection([1e-4, cutoffLatitude]);
+    const bottomLeft = projection([-1e-4, cutoffLatitude]);
     const width = abs(topRight[0] - topLeft[0]);
     const height = abs(bottomRight[1] - topRight[1]);
-    
-    // Prevent overlapping polygons that result from paths that go from one side to the other, 
+
+    // Prevent overlapping polygons that result from paths that go from one side to the other,
     // so cut along 180°/-180° degree line (left and right in complex log projected view).
     // This means cutting against a rectangular shaped polygon in the projected view.
     // The following generator produces a polygon that is shaped like this:
@@ -124,15 +105,15 @@ export default function(planarProjectionRaw = DEFAULT_PLANAR_PROJECTION_RAW, cut
     // Winding order: ==>
     //
     // ******************|
-    // |                 |   
-    // |                 |                        
-    // |                 |                        
-    // |                 |                       
-    // |                 |                         
-    // |------------------ 
+    // |                 |
+    // |                 |
+    // |                 |
+    // |                 |
+    // |                 |
+    // |------------------
     //
-    // N_SIDE determines how many vertices to insert along the sides (marked as | above).
-    // N_BOTTOM determines how many vertices to insert along the bottom (marked as - above).
+    // with 5 vertices along the sides (marked as | above), and 50 along the
+    // bottom (marked as - above).
     //
     // The resulting polygon vertices are back-projected to spherical coordinates.
     const polygon = {
@@ -140,9 +121,9 @@ export default function(planarProjectionRaw = DEFAULT_PLANAR_PROJECTION_RAW, cut
         coordinates: [
             [
                 topLeft,
-                ...Array.from({length: N_SIDE}, (_, t) => [bottomRight[0], bottomRight[1] - height * (N_SIDE- t) / N_SIDE]),
-                ...Array.from({length: N_BOTTOM}, (_, t) => [bottomRight[0] - width * t / N_BOTTOM, bottomRight[1]]),
-                ...Array.from({length: N_SIDE}, (_, t) => [bottomLeft[0], bottomLeft[1] - height * t / N_SIDE]),
+                ...Array.from({length: 5}, (_, t) => [bottomRight[0], bottomRight[1] - height * (5 - t) / 5]),
+                ...Array.from({length: 50}, (_, t) => [bottomRight[0] - width * t / 50, bottomRight[1]]),
+                ...Array.from({length: 5}, (_, t) => [bottomLeft[0], bottomLeft[1] - height * t / 5]),
                 topLeft
             ].map(point => projection.invert(point))
         ]
@@ -159,8 +140,8 @@ export default function(planarProjectionRaw = DEFAULT_PLANAR_PROJECTION_RAW, cut
 
   // The following values are for the default 960x500 projection area
   return clipped(projection)
-    .angle(DEFAULT_PROJECTION_PARAMS.angle)
-    .center(DEFAULT_PROJECTION_PARAMS.center)
-    .scale(DEFAULT_PROJECTION_PARAMS.scale)
-    .translate(DEFAULT_PROJECTION_PARAMS.translate);
+    .angle(90)
+    .center([0, 5.022570623227068])
+    .scale(79.92959180396787)
+    .translate([479.9999905630355, 250.35977064160338]);
 }
