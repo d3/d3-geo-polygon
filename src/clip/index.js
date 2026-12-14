@@ -1,14 +1,12 @@
 import clipBuffer from "./buffer.js";
 import clipRejoin from "./rejoin.js";
 import polygonContains from "./polygonContains.js";
-import {abs, atan2, epsilon, halfPi, max, min, pi} from "../math.js";
+import {abs, atan2, max, min, pi} from "../math.js";
 import {cartesian, cartesianCross, cartesianDot, cartesianNormalize, spherical} from "../cartesian.js";
 import {merge} from "d3-array";
 import {pointNear} from "../pointEqual.js";
 
 export default function(pointVisible, clipLine, interpolate, [start, next], sort, {clipPoint = false} = {}) {
-  if (typeof sort === "undefined") sort = compareIntersection;
-
   return function(sink) {
     const line = clipLine(sink);
     const ringBuffer = clipBuffer();
@@ -107,7 +105,6 @@ export default function(pointVisible, clipLine, interpolate, [start, next], sort
       }
 
       // Rejoin connected segments.
-      // TODO reuse ringBuffer.rejoin()?
       if (n > 1 && clean & 2) ringSegments.push(ringSegments.pop().concat(ringSegments.shift()));
 
       segments.push(ringSegments.filter(validSegment));
@@ -126,13 +123,6 @@ function closed(segment) {
 // A segment that stays at one place is not valid.
 function validSegment(segment) {
   return segment.some((p) => !pointNear(p, segment[0]));
-}
-
-// Intersections are sorted along the clip edge. For both antimeridian cutting
-// and circle clipping, the same comparison is used.
-function compareIntersection(a, b) {
-  return ((a = a.x)[0] < 0 ? a[1] - halfPi - epsilon : halfPi - a[1])
-       - ((b = b.x)[0] < 0 ? b[1] - halfPi - epsilon : halfPi - b[1]);
 }
 
 // Is the clip edge inside a polygon that does not cross it? Looks at the first

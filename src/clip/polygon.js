@@ -130,6 +130,8 @@ function boundingTree(segments) {
   };
 }
 
+// Intersections are sorted along the clip edge: by segment, then by distance
+// from the start of the segment.
 function clipPolygonSort(a, b) {
   (a = a.x), (b = b.x);
   return a.index - b.index || a.t - b.t;
