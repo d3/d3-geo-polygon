@@ -1,14 +1,11 @@
 import { geoProjection as projection, geoStream } from "d3-geo";
-import { greatest } from "d3-array";
 import { abs, asin, degrees, epsilon, epsilon2, sqrt } from "./math.js";
 import { lagrangeRaw } from "./lagrange.js";
-import { complexAdd, complexMul, complexNorm2, complexPow, complexSub } from "./complex.js";
+import { complexAdd, complexMul, complexNorm2, complexPolynomial, complexPow, complexRoot3, complexSub } from "./complex.js";
 
 // w1 = gamma(1/n) * gamma(1 - 2/n) / n / gamma(1 - 1/n)
 // https://blocks.roadtolarissa.com/Fil/852557838117687bbd985e4b38ff77d4
-const w = [-1 / 2, sqrt(3) / 2],
-  rotations = [0, 1, 2].map((i) => complexPow(w, [i, 0])), // the cube roots of unity
-  w1 = [1.7666387502854533, 0],
+const w1 = [1.7666387502854533, 0],
   m = 0.3 * 0.3;
 
 // McIlroy formula 5 p6 and table for F3 page 16
@@ -42,13 +39,12 @@ const H0 = [1, 1 / 3, 5 / 27, 10 / 81, 22 / 243]; //…
 // sm maps a triangle to a disc, sm^-1 does the opposite
 function sm_1(z) {
   // rotate to have s ~= 1
-  const rot = greatest(rotations, (r) => complexMul(z, r)[0]);
+  const rot = complexRoot3(z);
 
   let y = complexMul(rot, z);
   y = [1 - y[0], -y[1]];
 
-  let F = [0, 0];
-  for (let i = F0.length; i--; ) F = complexAdd([F0[i], 0], complexMul(F, y));
+  const F = complexPolynomial(F0, y);
 
   let k = complexMul(
     complexAdd(w1, complexMul([-F[0], -F[1]], complexPow(y, 1 - 2 / 3))),
@@ -60,17 +56,14 @@ function sm_1(z) {
   // if we want projection(0,0) === [0,0]
   const n = complexNorm2(z);
   if (n < m) {
-    const z3 = complexPow(z, [3, 0]);
-    let h = [0, 0];
-    for (let i = H0.length; i--; ) h = complexAdd([H0[i], 0], complexMul(h, z3));
-    h = complexMul(h, z);
+    const h = complexMul(complexPolynomial(H0, complexPow(z, [3, 0])), z);
     k = complexAdd(complexMul(k, [n / m, 0]), complexMul(h, [1 - n / m, 0]));
   }
 
   return k;
 }
 
-const lagrange1_2 = lagrangeRaw ? lagrangeRaw(0.5) : null;
+const lagrange1_2 = lagrangeRaw(0.5);
 export function coxRaw(lambda, phi) {
   const s = lagrange1_2(lambda, phi);
   const t = sm_1([s[1] / 2, s[0] / 2]);
@@ -81,7 +74,7 @@ export function coxRaw(lambda, phi) {
 // derivative of sm_1 is 1 / (1 - s^3)^(2/3). Start from the leading term near
 // the closest corner: z ≈ (w1 - F0[0] y^(1/3)) rot², with y = 1 - rot s.
 function sm(z) {
-  const rot = greatest(rotations, (r) => complexMul(z, r)[0]);
+  const rot = complexRoot3(z);
   const c = complexMul(complexSub(w1, complexMul(z, rot)), [1 / F0[0], 0]);
   let s = complexMul(complexSub([1, 0], complexMul(complexMul(c, c), c)), complexMul(rot, rot)), e;
   for (let i = 0; i < 30 && complexNorm2(s) < 4; ++i) { // stop if it diverges

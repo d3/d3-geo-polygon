@@ -3,22 +3,20 @@ import {
   geoStereographicRaw,
   geoCentroid
 } from "d3-geo";
-import { greatest } from "d3-array";
 import { abs, asin, degrees, sqrt } from "./math.js";
 import {
   complexAdd,
   complexDivide,
   complexMul,
   complexNorm,
+  complexPolynomial,
   complexPow,
+  complexRoot3,
+  complexRoots3,
   complexSub,
 } from "./complex.js";
 import { solve2d } from "./newton.js";
 import voronoi from "./polyhedral/voronoi.js";
-
-// the cube roots of unity
-const w = [-1 / 2, sqrt(3) / 2];
-const rotations = [0, 1, 2].map((i) => complexPow(w, [i, 0]));
 
 // w1 = gamma(1/3) * gamma(1/2) / 3 / gamma(5/6);
 // https://bl.ocks.org/Fil/1aeff1cfda7188e9fbf037d8e466c95c
@@ -40,11 +38,11 @@ const H0 = [1, 1 / 8, 3 / 56, 1 / 32, 35 / 1664, 63 / 4096, 231 / 19456];
 
 export function leeRaw(lambda, phi) {
   let k = [0, 0],
-    h = [0, 0],
-    z = complexMul(geoStereographicRaw(lambda, phi), [sqrt(2), 0]);
+    h = [0, 0];
+  const z = complexMul(geoStereographicRaw(lambda, phi), [sqrt(2), 0]);
 
   // rotate to have s ~= 1
-  const rot = greatest(rotations, (r) => complexMul(z, r)[0]);
+  const rot = complexRoot3(z);
 
   const n = complexNorm(z);
 
@@ -52,13 +50,7 @@ export function leeRaw(lambda, phi) {
     // if |z| > 0.5, use the approx based on y = (1-z)
     // McIlroy formula 6 p6 and table for G page 16
     const y = complexSub([1, 0], complexMul(rot, z));
-
-    let G = [0, 0];
-    for (let i = G0.length; i--; ) {
-      G = complexAdd([G0[i], 0], complexMul(G, y));
-    }
-
-    k = complexSub([w1, 0], complexMul(complexPow(y, 1 / 2), G));
+    k = complexSub([w1, 0], complexMul(complexPow(y, 1 / 2), complexPolynomial(G0, y)));
     k = complexMul(k, rot);
     k = complexMul(k, rot);
   }
@@ -69,9 +61,7 @@ export function leeRaw(lambda, phi) {
     // 1 + z^3/2 + (3 z^6)/8 + (5 z^9)/16 + (35 z^12)/128 + (63 z^15)/256 + (231 z^18)/1024 + O(z^21)
     // https://www.wolframalpha.com/input/?i=integral+of+1+%2B+z%5E3%2F2+%2B+(3+z%5E6)%2F8+%2B+(5+z%5E9)%2F16+%2B+(35+z%5E12)%2F128+%2B+(63+z%5E15)%2F256+%2B+(231+z%5E18)%2F1024
     // (231 z^19)/19456 + (63 z^16)/4096 + (35 z^13)/1664 + z^10/32 + (3 z^7)/56 + z^4/8 + z + constant
-    const z3 = complexPow(z, [3, 0]);
-    for (let i = H0.length; i--; ) h = complexAdd([H0[i], 0], complexMul(h, z3));
-    h = complexMul(h, z);
+    h = complexMul(complexPolynomial(H0, complexPow(z, [3, 0])), z);
   }
 
   if (n < 0.3) return h;
@@ -101,7 +91,7 @@ leeRaw.invert = function (x, y) {
 // square-root singularity.
 function leeStart(x, y) {
   let rot, u;
-  for (const r of rotations) {
+  for (const r of complexRoots3) {
     const v = complexSub([w1, 0], complexDivide([x, y], complexMul(r, r)));
     if (!u || complexNorm(v) < complexNorm(u)) (rot = r), (u = v);
   }
