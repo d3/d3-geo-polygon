@@ -3,7 +3,7 @@ import {geoArea, geoBounds as bounds, geoCentroid as centroid, geoInterpolate as
 import clipPolygon from "../clip/polygon.js";
 import {cartesianDegrees, cartesianDot} from "../cartesian.js";
 import {abs, degrees, epsilon, max, min, pi, radians} from "../math.js";
-import matrix, {multiply, inverse} from "./matrix.js";
+import matrix, {apply, multiply, inverse} from "./matrix.js";
 import pointEqual from "../pointEqual.js";
 
 // Creates a polyhedral projection.
@@ -21,20 +21,16 @@ export default function(tree, face) {
     node.edges = faceEdges(node.face);
     // Find shared edge.
     if (parent.face) {
-      const shared = node.shared = sharedEdge(node.face, parent.face);
+      const shared = node.shared = node.face.filter((a) => parent.face.some((b) => pointEqual(a, b)));
       const m = matrix(shared.map(parent.project), shared.map(node.project));
       node.transform = parent.transform ? multiply(parent.transform, m) : m;
-      // Replace shared edge in parent edges array.
-      let edges = parent.edges;
-      for (let i = 0, n = edges.length; i < n; ++i) {
-        if (pointEqual(shared[0], edges[i][1]) && pointEqual(shared[1], edges[i][0])) edges[i] = node;
-        if (pointEqual(shared[0], edges[i][0]) && pointEqual(shared[1], edges[i][1])) edges[i] = node;
-      }
-      edges = node.edges;
-      for (let i = 0, n = edges.length; i < n; ++i) {
-        if (pointEqual(shared[0], edges[i][0]) && pointEqual(shared[1], edges[i][1])) edges[i] = parent;
-        if (pointEqual(shared[0], edges[i][1]) && pointEqual(shared[1], edges[i][0])) edges[i] = parent;
-      }
+      // Replace shared edge in parent and node edges arrays.
+      const replace = (edges, other) => edges.forEach((edge, i) => {
+        if (pointEqual(shared[0], edge[0]) && pointEqual(shared[1], edge[1])
+            || pointEqual(shared[0], edge[1]) && pointEqual(shared[1], edge[0])) edges[i] = other;
+      });
+      replace(parent.edges, node);
+      replace(node.edges, parent);
     } else {
       node.transform = parent.transform;
     }
@@ -68,8 +64,8 @@ export default function(tree, face) {
       if (tried.has(node)) continue;
       if (tried.size === 2 && !inOutline(x, y)) return; // two faces failed: is the point on the map?
       tried.add(node);
-      const invert = node.project.invert, t = node.inverse;
-      const p = invert && invert(t ? [t[0] * x + t[1] * y + t[2], t[3] * x + t[4] * y + t[5]] : [x, y]);
+      const invert = node.project.invert;
+      const p = invert && invert(apply(node.inverse, [x, y]));
       if (p && !isNaN(p[0])) {
         const face = faceDegrees(p);
         if (node === face) return p;
@@ -97,10 +93,10 @@ export default function(tree, face) {
 
   const proj = projection(forward);
 
-  // run around the mesh of faces and stream all vertices to create the clipping polygon
+  // run around the mesh of faces and collect all vertices to create the clipping polygon
   const p = [];
   const geometry = {type: "MultiPolygon", coordinates: [[p]]};
-  outline({point: (lambda, phi) => p.push([lambda, phi])}, tree);
+  outline(p, tree);
   p.push(p[0]);
   // the faces’ inverse transforms and projected centroids, for the inverse; the
   // centroids in cartesian coordinates, and the cosine of the angle to the
@@ -108,7 +104,7 @@ export default function(tree, face) {
   for (const node of nodes) {
     const t = node.transform, c = node.project(node.centroid), a = cartesianDegrees(node.centroid);
     node.inverse = t && inverse(t);
-    node.center = t ? [t[0] * c[0] + t[1] * c[1] + t[2], t[3] * c[0] + t[4] * c[1] + t[5]] : c;
+    node.center = apply(t, c);
     node.axis = a;
     node.cosRadius = min(...node.face.map((v) => cartesianDot(a, cartesianDegrees(v))));
   }
@@ -149,63 +145,38 @@ export default function(tree, face) {
   return proj;
 }
 
-function outline(stream, node, parent) {
-  let point,
-      edges = node.edges,
+// Pushes the vertices of the outline of the map, moved into the faces by
+// epsilon, running around the mesh of faces.
+function outline(points, node, parent) {
+  const edges = node.edges,
       n = edges.length,
-      edge,
-      multiPoint = {type: "MultiPoint", coordinates: node.face},
-      notPoles = node.face.filter(function(d) { return abs(d[1]) !== 90; }),
-      b = bounds({type: "MultiPoint", coordinates: notPoles}),
-      inside = false,
-      j = -1,
-      dx = b[1][0] - b[0][0];
+      b = bounds({type: "MultiPoint", coordinates: node.face.filter((d) => abs(d[1]) !== 90)}),
+      dx = b[1][0] - b[0][0],
+      // the edges, from the edge shared with the parent
+      j = edges.indexOf(parent) + 1;
+  let inside = false;
   // TODO
   node.centroid = dx === 180 || dx === 360
       ? [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2]
-      : centroid(multiPoint);
-  // First find the shared edge…
-  if (parent) while (++j < n) {
-    if (edges[j] === parent) break;
-  }
-  ++j;
+      : centroid({type: "MultiPoint", coordinates: node.face});
   for (let i = 0; i < n; ++i) {
-    edge = edges[(i + j) % n];
+    const edge = edges[(i + j) % n];
     if (Array.isArray(edge)) {
       if (!inside) {
-        stream.point((point = interpolate(edge[0], node.centroid)(epsilon))[0], point[1]);
+        points.push(interpolate(edge[0], node.centroid)(epsilon));
         inside = true;
       }
-      stream.point((point = interpolate(edge[1], node.centroid)(epsilon))[0], point[1]);
+      points.push(interpolate(edge[1], node.centroid)(epsilon));
     } else {
       inside = false;
-      if (edge !== parent) outline(stream, edge, node);
+      if (edge !== parent) outline(points, edge, node);
     }
   }
 }
 
-// Finds a shared edge given two clockwise polygons.
-function sharedEdge(a, b) {
-  const n = a.length;
-  let x, y, found = null;
-  for (let i = 0; i < n; ++i) {
-    x = a[i];
-    for (let j = b.length; --j >= 0;) {
-      y = b[j];
-      if (x[0] === y[0] && x[1] === y[1]) {
-        if (found) return [found, x];
-        found = x;
-      }
-    }
-  }
-}
-
-// Converts an array of n face vertices to an array of n + 1 edges.
+// Converts an array of n face vertices to an array of n edges.
 function faceEdges(face) {
-  const n = face.length;
-  const edges = [];
-  for (let i = 0, a = face[n - 1]; i < n; ++i) edges.push([a, a = face[i]]);
-  return edges;
+  return face.map((b, i) => [i ? face[i - 1] : face[face.length - 1], b]);
 }
 
 function hasInverse(node) {
