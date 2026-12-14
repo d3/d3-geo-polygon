@@ -7,7 +7,7 @@
  *
  */
 import { abs, cos, degrees, epsilon, hypot, pi, radians, sin, sign, sqrt, tan } from "./math.js";
-import { cartesianCross, cartesianDegrees, cartesianDot, sphericalDegrees } from "./cartesian.js";
+import { cartesian, cartesianCross, cartesianDegrees, cartesianDot, sphericalDegrees } from "./cartesian.js";
 import polyhedral from "./polyhedral/index.js";
 import { geoCentroid as centroid, geoProjection as projection } from "d3-geo";
 import {solve2d} from "./newton.js";
@@ -95,8 +95,7 @@ export default function(faceProjection) {
     .center([0,-17]);
 
   function face(lambda, phi) {
-    const cosPhi = cos(phi);
-    const p = [cosPhi * cos(lambda), cosPhi * sin(lambda), sin(phi)];
+    const p = cartesian([lambda, phi]);
 
     const hexagon =
       lambda < -pi / 2
@@ -121,91 +120,40 @@ export default function(faceProjection) {
 // or zones, A-L, are detailed fully in Gene Keyes'
 // web site http://www.genekeyes.com/CKOG-OOo/7-CKOG-illus-&-coastline.html
 
-export function cahillKeyesRaw(mg) {
-  const CK = {
-    lengthMG: mg // magic scaling length
-  };
-
-  function preliminaries() {
-    let pointN, lengthMB, lengthMN, lengthNG, pointU;
-    let m = 29, // meridian
-      p = 15, // parallel
-      p73a,
-      lF,
-      lT,
-      lM,
-      l,
-      pointV,
-      k = sqrt(3);
-
-    CK.lengthMA = 940 / 10000 * CK.lengthMG;
-    CK.lengthParallel0to73At0 = CK.lengthMG / 100;
-    CK.lengthParallel75to90At0 =
-      (CK.lengthMG - CK.lengthMA - CK.lengthParallel0to73At0 * 75) / (90 - 75);
-    CK.sin60 = k / 2; // √3/2 
-    CK.cos60 = 0.5;
-    CK.pointM = [0, 0];
-    CK.pointG = [CK.lengthMG, 0];
-    pointN = [CK.lengthMG, CK.lengthMG * tan(30 * radians)];
-    CK.pointA = [CK.lengthMA, 0];
-    CK.pointB = lineIntersection(CK.pointM, 30, CK.pointA, 45);
-    CK.lengthAG = distance(CK.pointA, CK.pointG);
-    CK.lengthAB = distance(CK.pointA, CK.pointB);
-    lengthMB = distance(CK.pointM, CK.pointB);
-    lengthMN = distance(CK.pointM, pointN);
-    lengthNG = distance(pointN, CK.pointG);
-    CK.pointD = interpolate(lengthMB, lengthMN, pointN, CK.pointM);
-    CK.pointF = [CK.lengthMG, lengthNG - lengthMB];
-    CK.pointE = [
-      pointN[0] - CK.lengthMA * sin(30 * radians),
-      pointN[1] - CK.lengthMA * cos(30 * radians)
-    ];
-    CK.lengthGF = distance(CK.pointG, CK.pointF);
-    CK.lengthBD = distance(CK.pointB, CK.pointD);
-    CK.lengthBDE = CK.lengthBD + CK.lengthAB; // lengthAB = lengthDE 
-    CK.lengthGFE = CK.lengthGF + CK.lengthAB; // lengthAB = lengthFE 
-    CK.deltaMEq = CK.lengthGFE / 45;
-    CK.lengthAP75 = (90 - 75) * CK.lengthParallel75to90At0;
-    CK.lengthAP73 = CK.lengthMG - CK.lengthMA - CK.lengthParallel0to73At0 * 73;
-    pointU = [
-      CK.pointA[0] + CK.lengthAP73 * cos(30 * radians),
-      CK.pointA[1] + CK.lengthAP73 * sin(30 * radians)
-    ];
-    CK.pointT = lineIntersection(pointU, -60, CK.pointB, 30);
-
-    p73a = parallel73(m);
-    lF = p73a.lengthParallel73;
-    lT = lengthTorridSegment(m);
-    lM = lengthMiddleSegment(m);
-    l = p * (lT + lM + lF) / 73;
-    CK.pointC = [0, 0];
-    CK.radius = 0;
-
-    l = l - lT;
-    pointV = interpolate(l, lM, jointT(m), jointF(m));
-    CK.pointC[1] =
-      (pointV[0] * pointV[0] +
-        pointV[1] * pointV[1] -
-        CK.pointD[0] * CK.pointD[0] -
-        CK.pointD[1] * CK.pointD[1]) /
-      (2 * (k * pointV[0] + pointV[1] - k * CK.pointD[0] - CK.pointD[1]));
-    CK.pointC[0] = k * CK.pointC[1];
-    CK.radius = distance(CK.pointC, CK.pointD);
-
-    return CK;
-  }
+export function cahillKeyesRaw(mg) { // mg: the magic scaling length
+  const k = sqrt(3),
+    sin60 = k / 2,
+    lengthMA = 940 / 10000 * mg,
+    lengthParallel0to73At0 = mg / 100,
+    lengthParallel75to90At0 = (mg - lengthMA - lengthParallel0to73At0 * 75) / (90 - 75),
+    pointM = [0, 0],
+    pointG = [mg, 0],
+    pointN = [mg, mg * tan(30 * radians)],
+    pointA = [lengthMA, 0],
+    pointB = lineIntersection(pointM, 30, pointA, 45),
+    lengthAB = distance(pointA, pointB),
+    lengthMB = distance(pointM, pointB),
+    pointD = interpolate(lengthMB, distance(pointM, pointN), pointN, pointM),
+    pointF = [mg, distance(pointN, pointG) - lengthMB],
+    pointE = [
+      pointN[0] - lengthMA * sin(30 * radians),
+      pointN[1] - lengthMA * cos(30 * radians)
+    ],
+    lengthGF = distance(pointG, pointF),
+    deltaMEq = (lengthGF + lengthAB) / 45, // GFE; lengthAB = lengthFE
+    lengthAP75 = (90 - 75) * lengthParallel75to90At0,
+    lengthAP73 = mg - lengthMA - lengthParallel0to73At0 * 73,
+    pointT = lineIntersection(fromA(lengthAP73, 30), -60, pointB, 30);
 
   //**** helper functions ****//
 
   // distance between two 2D coordinates
-
   function distance(p1, p2) {
-    return Math.hypot(p1[0] - p2[0], p1[1] - p2[1]);
+    return hypot(p1[0] - p2[0], p1[1] - p2[1]);
   }
 
   // return 2D point at position length/totallength of the line
   // defined by two 2D points, start and end.
-
   function interpolate(length, totalLength, start, end) {
     return [
       start[0] + (end[0] - start[0]) * length / totalLength,
@@ -214,95 +162,45 @@ export function cahillKeyesRaw(mg) {
   }
 
   // return the 2D point intersection between two lines defined
-  // by one 2D point and a slope each.
-
+  // by one 2D point and a slope (in degrees) each.
   function lineIntersection(point1, slope1, point2, slope2) {
-    // s1/s2 = slope in degrees
     const m1 = tan(slope1 * radians);
     const m2 = tan(slope2 * radians);
     const x = (m1 * point1[0] - m2 * point2[0] - point1[1] + point2[1]) / (m1 - m2);
     return [x, m1 * (x - point1[0]) + point1[1]];
   }
 
-  // return the 2D point intercepting a circumference centered
-  // at cc and of radius rn and a line defined by 2 points, p1 and p2:
-  // First element of the returned array is a flag to state whether there is
-  // an intersection, a value of zero (0) means NO INTERSECTION.
-  // The following array is the 2D point of the intersection.
-  // Equations from Paul Bourke’s “Intersection of a Line and a Sphere (or
-  // circle)/Line Segment”
-  // at http://paulbourke.net/geometry/circlesphere/
-  function circleLineIntersection(cc, r, p1, p2) {
-    let x1 = p1[0],
+  // return the 2D point intercepting the circle C (center pointC, radius
+  // radius) and the segment from p1 to p2, if any. Equations from Paul Bourke’s
+  // “Intersection of a Line and a Sphere (or circle)/Line Segment” at
+  // http://paulbourke.net/geometry/circlesphere/
+  function circleLineIntersection(p1, p2) {
+    const x1 = p1[0],
       y1 = p1[1],
       x2 = p2[0],
       y2 = p2[1],
-      xc = cc[0],
-      yc = cc[1],
+      xc = pointC[0],
+      yc = pointC[1],
       a = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1),
       b = 2 * ((x2 - x1) * (x1 - xc) + (y2 - y1) * (y1 - yc)),
-      c =
-        xc * xc + yc * yc + x1 * x1 + y1 * y1 - 2 * (xc * x1 + yc * y1) - r * r,
-      d = b * b - 4 * a * c,
-      u1,
-      u2,
-      x,
-      y;
-    if (a === 0) {
-      return [0, [0, 0]];
-    } else if (d < 0) {
-      return [0, [0, 0]];
-    }
-    u1 = (-b + sqrt(d)) / (2 * a);
-    u2 = (-b - sqrt(d)) / (2 * a);
-    if (0 <= u1 && u1 <= 1) {
-      x = x1 + u1 * (x2 - x1);
-      y = y1 + u1 * (y2 - y1);
-      return [1, [x, y]];
-    } else if (0 <= u2 && u2 <= 1) {
-      x = x1 + u2 * (x2 - x1);
-      y = y1 + u2 * (y2 - y1);
-      return [1, [x, y]];
-    } else {
-      return [0, [0, 0]];
+      c = xc * xc + yc * yc + x1 * x1 + y1 * y1 - 2 * (xc * x1 + yc * y1) - radius * radius,
+      d = b * b - 4 * a * c;
+    if (a === 0 || d < 0) return;
+    for (const u of [(-b + sqrt(d)) / (2 * a), (-b - sqrt(d)) / (2 * a)]) {
+      if (0 <= u && u <= 1) return [x1 + u * (x2 - x1), y1 + u * (y2 - y1)];
     }
   }
 
-  // counterclockwise rotate 2D vector, xy, by angle (in degrees)
-  // [original CKOG uses clockwise rotation]
-
-  function rotate(xy, angle) {
-    const xynew = [0, 0];
-
-    if (angle === -60) {
-      xynew[0] = xy[0] * CK.cos60 + xy[1] * CK.sin60;
-      xynew[1] = -xy[0] * CK.sin60 + xy[1] * CK.cos60;
-    } else if (angle === -120) {
-      xynew[0] = -xy[0] * CK.cos60 + xy[1] * CK.sin60;
-      xynew[1] = -xy[0] * CK.sin60 - xy[1] * CK.cos60;
-    } else {
-      // !!!!! This should not happen for this projection!!!!
-      // the general algorithm: cos(angle) * xy + sin(angle) * perpendicular(xy)
-      // return cos(angle * radians) * xy + sin(angle * radians) * perpendicular(xy);
-      //console.log("rotate: angle " + angle + " different than -60 or -120!");
-      // counterclockwise
-      xynew[0] = xy[0] * cos(angle * radians) - xy[1] * sin(angle * radians);
-      xynew[1] = xy[0] * sin(angle * radians) + xy[1] * cos(angle * radians);
-    }
-
-    return xynew;
-  }
-
-  // truncate towards zero like int() in Perl
-  function truncate(n) {
-    return Math[n > 0 ? "floor" : "ceil"](n);
+  // the point at distance l from A, in the direction of meridian m
+  function fromA(l, m) {
+    return [lengthMA + l * cos(m * radians), l * sin(m * radians)];
   }
 
   function equator(m) {
-    const l = CK.deltaMEq * m;
-    return (l <= CK.lengthGF)
-      ? [CK.pointG[0], l]
-      : interpolate(l - CK.lengthGF, CK.lengthAB, CK.pointF, CK.pointE);
+    const l = deltaMEq * m;
+    return (l <= lengthGF)
+      ? [mg, l]
+      : interpolate(l - lengthGF, lengthAB, pointF, pointE);
   }
 
   // Keeps the last result: for each point, the joints and lengths below are
@@ -314,158 +212,105 @@ export function cahillKeyesRaw(mg) {
 
   const jointE = memo(equator);
 
-  const jointT = memo((m) => lineIntersection(CK.pointM, 2 * m / 3, jointE(m), m / 3));
+  const jointT = memo((m) => lineIntersection(pointM, 2 * m / 3, jointE(m), m / 3));
 
-  const jointF = memo((m) => {
-    if (m === 0) {
-      return [CK.pointA + CK.lengthAB, 0];
-    }
-    return lineIntersection(CK.pointA, m, CK.pointM, 2 * m / 3);
-  });
+  const jointF = memo((m) => lineIntersection(pointA, m, pointM, 2 * m / 3));
 
   const lengthTorridSegment = memo((m) => distance(jointE(m), jointT(m)));
 
   const lengthMiddleSegment = memo((m) => distance(jointT(m), jointF(m)));
 
+  // the point of parallel 73, and its distance from F (negative if beyond F)
   const parallel73 = memo((m) => {
-    let p73 = [0, 0],
-      jF = jointF(m),
-      lF,
-      xy;
-    if (m <= 30) {
-      p73[0] = CK.pointA[0] + CK.lengthAP73 * cos(m * radians);
-      p73[1] = CK.pointA[1] + CK.lengthAP73 * sin(m * radians);
+    const jF = jointF(m);
+    let p73 = m <= 30 ? fromA(lengthAP73, m) : lineIntersection(pointT, -60, jF, m),
       lF = distance(jF, p73);
-    } else {
-      p73 = lineIntersection(CK.pointT, -60, jF, m);
-      lF = distance(jF, p73);
-      if (m > 44) {
-        xy = lineIntersection(CK.pointT, -60, jF, 2 / 3 * m);
-        if (xy[0] > p73[0]) {
-          p73 = xy;
-          lF = -distance(jF, p73);
-        }
+    if (m > 44) {
+      const xy = lineIntersection(pointT, -60, jF, 2 / 3 * m);
+      if (xy[0] > p73[0]) {
+        p73 = xy;
+        lF = -distance(jF, p73);
       }
     }
-    return {
-      parallel73: p73,
-      lengthParallel73: lF
-    };
+    return [p73, lF];
   });
 
-  function parallel75(m) {
-    return [
-      CK.pointA[0] + CK.lengthAP75 * cos(m * radians),
-      CK.pointA[1] + CK.lengthAP75 * sin(m * radians)
-    ];
-  }
+  // C, the center of the circle through D and the point of parallel 15 on
+  // meridian 29
+  const [, lF29] = parallel73(29),
+    lT29 = lengthTorridSegment(29),
+    lM29 = lengthMiddleSegment(29),
+    pointV = interpolate(15 * (lT29 + lM29 + lF29) / 73 - lT29, lM29, jointT(29), jointF(29)),
+    yC = (pointV[0] * pointV[0] +
+      pointV[1] * pointV[1] -
+      pointD[0] * pointD[0] -
+      pointD[1] * pointD[1]) /
+      (2 * (k * pointV[0] + pointV[1] - k * pointD[0] - pointD[1])),
+    pointC = [k * yC, yC],
+    radius = distance(pointC, pointD);
 
-  // special functions to transform lon/lat to x/y
-  function ll2mp(lon, lat) {
-    const south = [0, 6, 7, 8, 5];
-    let o = truncate((lon + 180) / 90 + 1);
-    let m = (lon + 720) % 90 - 45; // meridian
-
-    const s = sign(m);
-    m = abs(m);
-    if (o === 5) o = 1;
-    if (lat < 0) o = south[o];
-    return [m, abs(lat), s, o];
-  }
-
-  function zoneA(m, p) {
-    return [CK.pointA[0] + (90 - p) * CK.lengthParallel75to90At0, 0];
-  }
-
-  function zoneB(m, p) {
-    return [CK.pointG[0] - p * CK.lengthParallel0to73At0, 0];
-  }
-
-  function zoneC(m, p) {
-    const l = CK.lengthParallel75to90At0 * (90 - p);
-    return [
-      CK.pointA[0] + l * cos(m * radians),
-      CK.pointA[1] + l * sin(m * radians)
-    ];
-  }
-
-  function zoneD(m /*, p */) {
-    // p = p; // just keep it for symmetry in signature
-    return equator(m);
-  }
-
-  function zoneE(m, p) {
-    const l = CK.lengthAP75 + (75 - p) * CK.lengthParallel0to73At0;
-    return [
-      CK.pointA[0] + l * cos(m * radians),
-      CK.pointA[1] + l * sin(m * radians)
-    ];
-  }
-
-  function zoneF(m, p) {
-    return interpolate(p, 15, CK.pointE, CK.pointD);
-  }
-
-  function zoneG(m, p) {
-    const l = p - 15;
-    return interpolate(l, 58, CK.pointD, CK.pointT);
-  }
-
-  function zoneH(m, p) {
-    const p75 = parallel75(45),
-      p73a = parallel73(m),
-      p73 = p73a.parallel73,
-      lF = distance(CK.pointT, CK.pointB),
-      lF75 = distance(CK.pointB, p75),
-      l = (75 - p) * (lF75 + lF) / 2;
-    return (l <= lF75)
-      ? interpolate(l, lF75, p75, CK.pointB)
-      : interpolate(l - lF75, lF, CK.pointB, p73);
-  }
-
-  function zoneI(m, p) {
-    const p73a = parallel73(m),
-      lT = lengthTorridSegment(m),
-      lM = lengthMiddleSegment(m),
-      l = p * (lT + lM + p73a.lengthParallel73) / 73;
-    return (l <= lT)
-      ? interpolate(l, lT, jointE(m), jointT(m))
-      : (l <= lT + lM)
-        ? interpolate(l - lT, lM, jointT(m), jointF(m))
-        : interpolate(l - lT - lM, p73a.lengthParallel73, jointF(m), p73a.parallel73);
-  }
-
-  function zoneJ(m, p) {
-    const p75 = parallel75(m),
-      lF75 = distance(jointF(m), p75),
-      p73a = parallel73(m),
-      p73 = p73a.parallel73,
-      lF = p73a.lengthParallel73,
-      l = (75 - p) * (lF75 - lF) / 2;
-
-    return (l <= lF75)
-      ? interpolate(l, lF75, p75, jointF(m))
-      : interpolate(l - lF75, -lF, jointF(m), p73);
-  }
-
-  function zoneK(m, p, l15) {
-    const l = p * l15 / 15,
+  // convert half-octant meridian,parallel to x,y coordinates.
+  // arguments are meridian, parallel
+  function mp2xy(m, p) {
+    // zones (a) and (c)
+    if (p >= 75) return fromA(lengthParallel75to90At0 * (90 - p), m);
+    // zone (b)
+    if (m === 0) return [mg - p * lengthParallel0to73At0, 0];
+    // zone (d)
+    if (p === 0) return equator(m);
+    // zone (e)
+    if (p >= 73 && m <= 30) return fromA(lengthAP75 + (75 - p) * lengthParallel0to73At0, m);
+    // zones (f), (g) and (h)
+    if (m === 45) {
+      if (p <= 15) return interpolate(p, 15, pointE, pointD);
+      if (p <= 73) return interpolate(p - 15, 58, pointD, pointT);
+      const p75 = fromA(lengthAP75, 45),
+        lF = distance(pointT, pointB),
+        lF75 = distance(pointB, p75),
+        l = (75 - p) * (lF75 + lF) / 2;
+      return (l <= lF75)
+        ? interpolate(l, lF75, p75, pointB)
+        : interpolate(l - lF75, lF, pointB, parallel73(m)[0]);
+    }
+    const [p73, lF] = parallel73(m),
       lT = lengthTorridSegment(m),
       lM = lengthMiddleSegment(m);
-    return (l <= lT) 
-      // point is in torrid segment
-      ? interpolate(l, lT, jointE(m), jointT(m))
-      // point is in middle segment
-      : interpolate(l - lT, lM, jointT(m), jointF(m));
-  }
-
-  function zoneL(m, p, l15) {
-    const p73a = parallel73(m),
-      p73 = p73a.parallel73,
-      lT = lengthTorridSegment(m),
-      lM = lengthMiddleSegment(m),
-      lF = p73a.lengthParallel73,
-      l = l15 + (p - 15) * (lT + lM + lF - l15) / 58;
+    let l;
+    // zone (i)
+    if (m <= 29) {
+      l = p * (lT + lM + lF) / 73;
+      return (l <= lT)
+        ? interpolate(l, lT, jointE(m), jointT(m))
+        : (l <= lT + lM)
+          ? interpolate(l - lT, lM, jointT(m), jointF(m))
+          : interpolate(l - lT - lM, lF, jointF(m), p73);
+    }
+    // supple zones (j), (k) and (l)
+    if (p >= 73) {
+      const p75 = fromA(lengthAP75, m),
+        lF75 = distance(jointF(m), p75);
+      l = (75 - p) * (lF75 - lF) / 2;
+      return (l <= lF75)
+        ? interpolate(l, lF75, p75, jointF(m))
+        : interpolate(l - lF75, -lF, jointF(m), p73);
+    }
+    // the distance to parallel 15: on the middle segment, or else on the
+    // torrid segment
+    const p15 = circleLineIntersection(jointT(m), jointF(m)),
+      l15 = p15
+        ? lT + distance(jointT(m), p15)
+        : lT - distance(jointT(m), circleLineIntersection(jointE(m), jointT(m)) || pointM);
+    // zone (k)
+    if (p <= 15) {
+      l = p * l15 / 15;
+      return (l <= lT)
+        // point is in torrid segment
+        ? interpolate(l, lT, jointE(m), jointT(m))
+        // point is in middle segment
+        : interpolate(l - lT, lM, jointT(m), jointF(m));
+    }
+    // zone (l)
+    l = l15 + (p - 15) * (lT + lM + lF - l15) / 58;
     return (l <= lT)
       // on torrid segment
       ? interpolate(l, lT, jointE(m), jointT(m))
@@ -476,110 +321,22 @@ export function cahillKeyesRaw(mg) {
         : interpolate(l - lT - lM, lF, jointF(m), p73);
   }
 
-  // convert half-octant meridian,parallel to x,y coordinates.
-  // arguments are meridian, parallel
-
-  function mp2xy(m, p) {
-    // zones (a) and (b)
-    if (m === 0) return (p >= 75) ? zoneA(m, p) : zoneB(m, p);
-    else if (p >= 75) return zoneC(m, p);
-    else if (p === 0) return zoneD(m, p);
-    else if (p >= 73 && m <= 30) return zoneE(m, p);
-    else if (m === 45) return (p <= 15) ? zoneF(m, p) : (p <= 73) ? zoneG(m, p) : zoneH(m, p);
-    else {
-      if (m <= 29) return zoneI(m, p);
-      else {
-        // supple zones (j), (k) and (l)
-        if (p >= 73) return zoneJ(m, p);
-        else {
-          const lT = lengthTorridSegment(m);
-          let l15;
-    
-          //zones (k) and (l)
-          let p15a = circleLineIntersection(
-            CK.pointC,
-            CK.radius,
-            jointT(m),
-            jointF(m)
-          );
-          let flag15 = p15a[0];
-          let p15 = p15a[1];
-          if (flag15 === 1) {
-            // intersection is in middle segment
-            l15 = lT + distance(jointT(m), p15);
-          } else {
-            // intersection is in torrid segment
-            p15a = circleLineIntersection(
-              CK.pointC,
-              CK.radius,
-              jointE(m),
-              jointT(m)
-            );
-            flag15 = p15a[0];
-            p15 = p15a[1];
-            if (flag15 === 0) {
-              //console.log("Something weird!");
-              // TODO: Trap this! Something odd happened!
-            }
-            l15 = lT - distance(jointT(m), p15);
-          }
-          return (p <= 15) ? zoneK(m, p, l15) : zoneL(m, p, l15);
-        }
-      }
-    }
-  }
-
-  // from half-octant to megamap (single rotated octant)
-
-  function mj2g(xy, octant) {
-    let xynew;
-
-    if (octant === 0) {
-      xynew = rotate(xy, -60);
-    } else if (octant === 1) {
-      xynew = rotate(xy, -120);
-      xynew[0] -= CK.lengthMG;
-    } else if (octant === 2) {
-      xynew = rotate(xy, -60);
-      xynew[0] -= CK.lengthMG;
-    } else if (octant === 3) {
-      xynew = rotate(xy, -120);
-      xynew[0] += CK.lengthMG;
-    } else if (octant === 4) {
-      xynew = rotate(xy, -60);
-      xynew[0] += CK.lengthMG;
-    } else if (octant === 5) {
-      xynew = rotate([2 * CK.lengthMG - xy[0], xy[1]], -60);
-      xynew[0] += CK.lengthMG;
-    } else if (octant === 6) {
-      xynew = rotate([2 * CK.lengthMG - xy[0], xy[1]], -120);
-      xynew[0] -= CK.lengthMG;
-    } else if (octant === 7) {
-      xynew = rotate([2 * CK.lengthMG - xy[0], xy[1]], -60);
-      xynew[0] -= CK.lengthMG;
-    } else if (octant === 8) {
-      xynew = rotate([2 * CK.lengthMG - xy[0], xy[1]], -120);
-      xynew[0] += CK.lengthMG;
-    }
-    return xynew;
-  }
-
-  preliminaries();
-
   // general CK map projection
-
   function forward(lambda, phi) {
     // lambda, phi are in radians.
     if (!(abs(lambda) <= pi && abs(phi) <= pi / 2)) return [NaN, NaN];
     const lon = lambda * degrees,
       lat = phi * degrees,
-      res = ll2mp(lon, lat),
-      m = res[0],  // 0 ≤ m ≤ 45
-      p = res[1],  // 0 ≤ p ≤ 90
-      s = res[2],  // -1 / 1 = side of m
-      o = res[3],  // octant
-      xy = mp2xy(m, p);
-    return mj2g([xy[0], s * xy[1]], o);
+      m = (lon + 720) % 90 - 45, // meridian, signed
+      o = (lon + 180) / 90 + 1 | 0, // octant: 1 to 4 from the west, 5 is 1
+      c = o & 1 ? -0.5 : 0.5; // rotate by -120° (odd octants) or -60°
+    let [x, y] = mp2xy(abs(m), abs(lat));
+    y = sign(m) * y;
+    if (lat < 0) x = 2 * mg - x; // the southern octants are mirrored
+    // rotate counterclockwise [original CKOG uses clockwise rotation], and move
+    // to the octant
+    const x1 = x * c + y * sin60;
+    return [o === 3 || o === 4 ? x1 + mg : x1 - mg, -x * sin60 + y * c];
   }
 
   const solver = solve2d(forward);
