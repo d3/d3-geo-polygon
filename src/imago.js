@@ -28,43 +28,36 @@ import clipPolygon from "./clip/polygon.js";
 import { solve } from "./newton.js";
 
 const ASIN_ONE_THD = asin(1 / 3),
+  sqrt2 = sqrt(2),
+  sqrt3 = sqrt(3),
+  sqrt12 = sqrt(12),
+  // the faces of the tetrahedron, wide, cut at a vertex: the latitude,
+  // longitude and rotation of their poles; their rotation and center in the
+  // plane
   centrums = [
-    [halfPi, 0, 0, -halfPi, 0, sqrt(3)],
-    [-ASIN_ONE_THD, 0, pi, halfPi, 0, -sqrt(3)],
+    [halfPi, 0, 0, -halfPi, 0, sqrt3],
+    [-ASIN_ONE_THD, 0, pi, halfPi, 0, -sqrt3],
     [-ASIN_ONE_THD, (2 * pi) / 3, pi, (5 * pi) / 6, 3, 0],
     [-ASIN_ONE_THD, (-2 * pi) / 3, pi, pi / 6, -3, 0],
   ],
-  TETRAHEDRON_WIDE_VERTEX = {
-    sphereSym: 3,
-    planarSym: 6,
-    width: 6,
-    height: 2 * sqrt(3),
-    centrums,
-    rotateOOB: function (x, y, xCen, yCen) {
-      yCen * 0;
-      if (abs(x) > this.width / 2) return [2 * xCen - x, -y];
-      else return [-x, this.height * sign(y) - y];
-    },
-    inBounds: () => true,
-  },
-  configuration = TETRAHEDRON_WIDE_VERTEX;
+  height = 2 * sqrt3; // the width is 6
 
 export function imagoRaw(k) {
   function faceProject(lon, lat) {
-    const tht = atan(((lon - asin(sin(lon) / sqrt(3))) / pi) * sqrt(12)),
-      p = (halfPi - lat) / atan(sqrt(2) / cos(lon));
+    const tht = atan(((lon - asin(sin(lon) / sqrt3)) / pi) * sqrt12),
+      p = (halfPi - lat) / atan(sqrt2 / cos(lon));
 
-    return [(pow(p, k) * sqrt(3)) / cos(tht), tht];
+    return [(pow(p, k) * sqrt3) / cos(tht), tht];
   }
 
   function faceInverse(r, th) {
     const l = solve(
-        (l) => atan(((l - asin(sin(l) / sqrt(3))) / pi) * sqrt(12)),
+        (l) => atan(((l - asin(sin(l) / sqrt3)) / pi) * sqrt12),
         th,
         th / 2
       ),
-      R = r / (sqrt(3) / cos(th));
-    return [halfPi - pow(R, 1 / k) * atan(sqrt(2) / cos(l)), l];
+      R = r / (sqrt3 / cos(th));
+    return [halfPi - pow(R, 1 / k) * atan(sqrt2 / cos(l)), l];
   }
 
   // the latitude relative to a pole
@@ -87,7 +80,6 @@ export function imagoRaw(k) {
     if (lat0 == halfPi)
       // accounts for all the 0/0 errors at the poles
       lon1 = lonF - lon0;
-    else if (lat0 == -halfPi) lon1 = lon0 - lonF - pi;
     else {
       lon1 =
         acos(
@@ -108,107 +100,49 @@ export function imagoRaw(k) {
     return lon1 - tht0;
   }
 
-  function obliquifyPlnr(coords, pole) {
-    if (pole == null)
-      //this indicates that you just shouldn't do this calculation
-      return coords;
-
-    let lat1 = coords[0],
-      lon1 = coords[1];
-    const lat0 = pole[0],
-      lon0 = pole[1],
-      tht0 = pole[2];
-
-    lon1 += tht0;
-    let latf = asin(sin(lat0) * sin(lat1) - cos(lat0) * cos(lon1) * cos(lat1)),
-      lonf,
-      innerFunc = sin(lat1) / cos(lat0) / cos(latf) - tan(lat0) * tan(latf);
-    if (lat0 == halfPi)
-      // accounts for special case when lat0 = pi/2
-      lonf = lon1 + lon0;
-    else if (lat0 == -halfPi)
-      // accounts for special case when lat0 = -pi/2
-      lonf = -lon1 + lon0 + pi;
-    else if (abs(innerFunc) > 1) {
-      // accounts for special case when cos(lat1) -> 0
-      if ((lon1 == 0 && lat1 < -lat0) || (lon1 != 0 && lat1 < lat0))
-        lonf = lon0 + pi;
-      else lonf = lon0;
-    } else if (sin(lon1) > 0) lonf = lon0 + acos(innerFunc);
-    else lonf = lon0 - acos(innerFunc);
-
-    let thtf = pole[2];
-
-    return [latf, lonf, thtf];
-  }
-
   function forward(lon, lat) {
-    const width = configuration.width,
-      height = configuration.height;
-    const numSym = configuration.sphereSym; //we're about to be using this variable a lot
-    let latR = -Infinity;
-    let centrum = null;
-    for (const testCentrum of centrums) {
-      //iterate through the centrums to see which goes here
-      const lat1 = obliquifyLat(lat, lon, testCentrum);
-      if (lat1 > latR) {
-        latR = lat1;
-        centrum = testCentrum;
-      }
+    let latR = -Infinity, centrum;
+    for (const c of centrums) {
+      // iterate through the centrums to see which goes here
+      const lat1 = obliquifyLat(lat, lon, c);
+      if (lat1 > latR) (latR = lat1), (centrum = c);
     }
-    const lonR = obliquifyLon(lat, lon, latR, centrum);
-
-    const lonR0 =
-      floor((lonR + pi / numSym) / ((2 * pi) / numSym)) * ((2 * pi) / numSym);
-
-    const rth = faceProject(lonR - lonR0, latR);
-    const r = rth[0];
-    const th = rth[1] + centrum[3] + (lonR0 * numSym) / configuration.planarSym;
-    const x0 = centrum[4];
-    const y0 = centrum[5];
-
-    let output = [r * cos(th) + x0, r * sin(th) + y0];
-    if (abs(output[0]) > width / 2 || abs(output[1]) > height / 2) {
-      output = configuration.rotateOOB(output[0], output[1], x0, y0);
-    }
-    return output;
-  }
-
-  function invert(x, y) {
-    if (isNaN(x) || isNaN(y)) return null;
-
-    if (!configuration.inBounds(x, y)) return null;
-
-    const numSym = configuration.planarSym;
-
-    let rM = +Infinity;
-    let centrum = null; //iterate to see which centrum we get
-    for (const testCentrum of centrums) {
-      const rR = hypot(x - testCentrum[4], y - testCentrum[5]);
-      if (rR < rM) {
-        //pick the centrum that minimises r
-        rM = rR;
-        centrum = testCentrum;
-      }
-    }
-    const th0 = centrum[3],
+    const lonR = obliquifyLon(lat, lon, latR, centrum),
+      lonR0 = floor((lonR + pi / 3) / ((2 * pi) / 3)) * ((2 * pi) / 3),
+      [r, th0] = faceProject(lonR - lonR0, latR),
+      th = th0 + centrum[3] + (lonR0 * 3) / 6,
       x0 = centrum[4],
-      y0 = centrum[5],
-      r = hypot(x - x0, y - y0),
-      th = atan2(y - y0, x - x0) - th0,
-      thBase =
-        floor((th + pi / numSym) / ((2 * pi) / numSym)) * ((2 * pi) / numSym);
-
-    let relCoords = faceInverse(r, th - thBase);
-
-    if (relCoords == null) return null;
-
-    relCoords[1] = (thBase * numSym) / configuration.sphereSym + relCoords[1];
-    let absCoords = obliquifyPlnr(relCoords, centrum);
-    return [absCoords[1], absCoords[0]];
+      x = r * cos(th) + x0,
+      y = r * sin(th) + centrum[5];
+    // rotate the points that are out of bounds
+    return abs(x) > 3 ? [2 * x0 - x, -y]
+      : abs(y) > height / 2 ? [-x, height * sign(y) - y]
+      : [x, y];
   }
 
-  forward.invert = invert;
+  forward.invert = function(x, y) {
+    if (isNaN(x) || isNaN(y)) return null;
+    let r = Infinity, centrum;
+    for (const c of centrums) {
+      const rc = hypot(x - c[4], y - c[5]);
+      if (rc < r) (r = rc), (centrum = c); // the centrum that minimises r
+    }
+    const [lat0, lon0, tht0, th0, x0, y0] = centrum,
+      th = atan2(y - y0, x - x0) - th0,
+      thBase = floor((th + pi / 6) / ((2 * pi) / 6)) * ((2 * pi) / 6),
+      [lat1, l] = faceInverse(r, th - thBase),
+      lon1 = (thBase * 6) / 3 + l + tht0,
+      latf = asin(sin(lat0) * sin(lat1) - cos(lat0) * cos(lon1) * cos(lat1)),
+      innerFunc = sin(lat1) / cos(lat0) / cos(latf) - tan(lat0) * tan(latf);
+    return [
+      lat0 == halfPi ? lon1 + lon0 // special case when lat0 = pi/2
+      : abs(innerFunc) > 1 // special case when cos(lat1) -> 0
+        ? (lon1 == 0 && lat1 < -lat0) || (lon1 != 0 && lat1 < lat0) ? lon0 + pi : lon0
+      : sin(lon1) > 0 ? lon0 + acos(innerFunc)
+      : lon0 - acos(innerFunc),
+      latf
+    ];
+  };
 
   return forward;
 }
@@ -246,7 +180,6 @@ export function imagoBlock() {
 
 function imagoWideRaw(k, shift) {
   const imago = imagoRaw(k);
-  const height = configuration.height;
 
   function forward(lon, lat) {
     const p = imago(lon, lat),
@@ -306,14 +239,14 @@ export default function () {
     for (let i = N - epsilon; i > 0; i--) {
       border.unshift(
         p.invert([
-          1.5 * configuration.height - e,
-          ((configuration.width / 2) * i) / N,
+          1.5 * height - e,
+          (3 * i) / N,
         ])
       );
       border.push(
         p.invert([
-          -0.5 * configuration.height + e,
-          ((configuration.width / 2) * i) / N,
+          -0.5 * height + e,
+          (3 * i) / N,
         ])
       );
     }
