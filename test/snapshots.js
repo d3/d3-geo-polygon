@@ -24,6 +24,7 @@ import {
   geoRhombic,
   geoDodecahedral,
   geoIcosahedral,
+  geoIsea,
   geoImago,
   geoPolyhedralButterfly,
   geoPolyhedralCollignon,
@@ -103,6 +104,10 @@ export async function dodecahedral() {
 
 export async function icosahedral() {
   return renderWorld(geoIcosahedral().precision(0.1));
+}
+
+export async function isea() {
+  return renderWorld(geoIsea().precision(0.1));
 }
 
 export async function imago() {
