@@ -295,7 +295,8 @@ export function cahillKeyesRaw(mg) { // mg: the magic scaling length
         : interpolate(l - lF75, -lF, jointF(m), p73);
     }
     // the distance to parallel 15: on the middle segment, or else on the
-    // torrid segment
+    // torrid segment (or from M if there is no intersection, which should not
+    // happen)
     const p15 = circleLineIntersection(jointT(m), jointF(m)),
       l15 = p15
         ? lT + distance(jointT(m), p15)
@@ -327,16 +328,18 @@ export function cahillKeyesRaw(mg) { // mg: the magic scaling length
     if (!(abs(lambda) <= pi && abs(phi) <= pi / 2)) return [NaN, NaN];
     const lon = lambda * degrees,
       lat = phi * degrees,
-      m = (lon + 720) % 90 - 45, // meridian, signed
-      o = (lon + 180) / 90 + 1 | 0, // octant: 1 to 4 from the west, 5 is 1
-      c = o & 1 ? -0.5 : 0.5; // rotate by -120° (odd octants) or -60°
+      m = (lon + 720) % 90 - 45, // meridian in the half-octant, signed
+      octant = (lon + 180) / 90 + 1 | 0, // integer part: 1 to 4 from the west; 5 (at 180°) is 1
+      // rotate counterclockwise [original CKOG uses clockwise rotation] by
+      // -120° (odd octants) or -60° (even octants)
+      cosAngle = octant % 2 ? -0.5 : 0.5,
+      sinAngle = -sin60;
     let [x, y] = mp2xy(abs(m), abs(lat));
     y = sign(m) * y;
     if (lat < 0) x = 2 * mg - x; // the southern octants are mirrored
-    // rotate counterclockwise [original CKOG uses clockwise rotation], and move
-    // to the octant
-    const x1 = x * c + y * sin60;
-    return [o === 3 || o === 4 ? x1 + mg : x1 - mg, -x * sin60 + y * c];
+    const x1 = x * cosAngle - y * sinAngle;
+    // move to the octant: 1 and 2 to the west, 3 and 4 to the east
+    return [octant === 3 || octant === 4 ? x1 + mg : x1 - mg, x * sinAngle + y * cosAngle];
   }
 
   const solver = solve2d(forward);
