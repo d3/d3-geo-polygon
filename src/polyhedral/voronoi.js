@@ -1,7 +1,7 @@
 import {geoCentroid as centroid, geoGnomonic as gnomonic} from "d3-geo";
 import {cartesianDegrees, cartesianDot} from "../cartesian.js";
 import {degrees} from "../math.js";
-import polyhedral from "./index.js";
+import polyhedral, {attach} from "./index.js";
 
 // it is possible to pass a specific projection on each face
 // by default is is a gnomonic projection centered on the face's centroid
@@ -47,10 +47,7 @@ export default function(
 
     // Build a tree of the faces, starting with face 0 (North Pole)
     // which has no parent (-1)
-    parents.forEach((d, i) => {
-      const node = faces[d];
-      node && (node.children || (node.children = [])).push(faces[i]);
-    });
+    attach(faces, parents);
   }
 
   // the face with the nearest site

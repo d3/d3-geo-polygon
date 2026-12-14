@@ -7,8 +7,7 @@
  *
  */
 import { abs, cos, degrees, epsilon, norm, pi, radians, sin, sign, sqrt, tan } from "./math.js";
-import { cartesian, cartesianCross, cartesianDegrees, cartesianDot, sphericalDegrees } from "./cartesian.js";
-import polyhedral from "./polyhedral/index.js";
+import octahedral from "./polyhedral/octahedron.js";
 import { geoCentroid as centroid, geoProjection as projection } from "d3-geo";
 import {solve2d} from "./newton.js";
 
@@ -17,19 +16,6 @@ export default function(faceProjection) {
     faceProjection ||
     ((face) => cahillKeyesProjection(face).scale(1));
 
-  const octa = [[0, 90], [-90, 0], [0, 0], [90, 0], [180, 0], [0, -90]];
-
-  const octahedron = [
-    [0, 2, 1],
-    [0, 3, 2],
-    [5, 1, 2],
-    [5, 2, 3],
-    [0, 1, 4],
-    [0, 4, 3],
-    [5, 4, 1],
-    [5, 3, 4]
-  ].map((face) => face.map((i) => octa[i]));
-
   // The corners of the octants are cut where their edges bend in the
   // projection (points T, D and F of cahillKeyesRaw): 17° from the poles; from
   // the other vertices, 15° along the meridians, and 45° × AB / (GF + AB) along
@@ -37,83 +23,13 @@ export default function(faceProjection) {
   const t = tan(30 * radians), x = 0.094 / (1 - t), ab = sqrt(2) * t * x, gf = t - x / cos(30 * radians);
   const equator = 45 * ab / (gf + ab);
 
-  // The point on the edge from vertex a to vertex b (orthogonal unit vectors)
-  // where the corner at a is cut.
-  function cut(a, b) {
+  return octahedral(faceProjection, [-1, 3, 0, 2, 0, 1, 4, 5], (a, b) => {
     const theta = (abs(a[2]) > 0.5 ? 17 : abs(b[2]) > 0.5 ? 15 : equator) * radians;
-    const c = cos(theta), s = sin(theta);
-    return sphericalDegrees([a[0] * c + b[0] * s, a[1] * c + b[1] * s, a[2] * c + b[2] * s]);
-  }
-
-  const ck = octahedron.map((face) => {
-    const xyz = face.map(cartesianDegrees),
-      n = xyz.length,
-      hexagon = [];
-    let a = xyz[n - 1];
-    let b;
-    for (let i = 0; i < n; ++i) {
-      b = xyz[i];
-      hexagon.push(cut(a, b), cut(b, a));
-      a = b;
-    }
-    return hexagon;
-  });
-
-  const cornerNormals = [];
-
-  const parents = [-1, 3, 0, 2, 0, 1, 4, 5];
-
-  ck.forEach((hexagon, j) => {
-    const face = octahedron[j],
-      n = face.length,
-      normals = (cornerNormals[j] = []);
-    for (let i = 0; i < n; ++i) {
-      ck.push([
-        face[i],
-        hexagon[(i * 2 + 2) % (2 * n)],
-        hexagon[(i * 2 + 1) % (2 * n)]
-      ]);
-      parents.push(j);
-      normals.push(
-        cartesianCross(
-          cartesianDegrees(hexagon[(i * 2 + 2) % (2 * n)]),
-          cartesianDegrees(hexagon[(i * 2 + 1) % (2 * n)])
-        )
-      );
-    }
-  });
-
-  const faces = ck.map((face) => ({project: faceProjection(face), face}));
-
-  parents.forEach((d, i) => {
-    const parent = faces[d];
-    parent && (parent.children || (parent.children = [])).push(faces[i]);
-  });
-  return polyhedral(faces[0], face, 0, true)
+    return [cos(theta), sin(theta)];
+  })
     .scale(0.023975)
     .rotate([20, 0])
     .center([0,-17]);
-
-  function face(lambda, phi) {
-    const p = cartesian([lambda, phi]);
-
-    const hexagon =
-      lambda < -pi / 2
-        ? phi < 0 ? 6 : 4
-        : lambda < 0
-          ? phi < 0 ? 2 : 0
-          : lambda < pi / 2 ? (phi < 0 ? 3 : 1) : phi < 0 ? 7 : 5;
-
-    const n = cornerNormals[hexagon];
-
-    return faces[
-      cartesianDot(n[0], p) < 0
-        ? 8 + 3 * hexagon
-        : cartesianDot(n[1], p) < 0
-          ? 8 + 3 * hexagon + 1
-          : cartesianDot(n[2], p) < 0 ? 8 + 3 * hexagon + 2 : hexagon
-    ];
-  }
 }
 
 // all names of reference points, A, B, D, ... , G, P75
