@@ -11,7 +11,7 @@ export const max = Math.max;
 export const min = Math.min;
 export const pow = Math.pow;
 export const round = Math.round;
-export const sign = Math.sign || function(x) { return x > 0 ? 1 : x < 0 ? -1 : 0; };
+export const sign = Math.sign;
 export const sin = Math.sin;
 export const tan = Math.tan;
 
