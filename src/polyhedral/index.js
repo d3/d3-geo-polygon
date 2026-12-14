@@ -208,6 +208,15 @@ function faceEdges(face) {
   return edges;
 }
 
+// Attaches each face to its parent: parents[i] is the index of the parent of
+// face i (-1 for the root).
+export function attach(faces, parents) {
+  parents.forEach((d, i) => {
+    const parent = faces[d];
+    parent && (parent.children || (parent.children = [])).push(faces[i]);
+  });
+}
+
 function hasInverse(node) {
   return node.project.invert || node.children && node.children.some(hasInverse);
 }

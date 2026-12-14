@@ -6,7 +6,7 @@
  *
  */
 import { atan, degrees, epsilon, min } from "./math.js";
-import polyhedral from "./polyhedral/index.js";
+import polyhedral, {attach} from "./polyhedral/index.js";
 import { default as grayFullerRaw } from "./grayfuller.js";
 import {
   geoCentroid as centroid,
@@ -166,10 +166,7 @@ function airoceanRaw(faceProjection) {
       19 // 23
     ];
 
-    parents.forEach((d, i) => {
-      const node = faces[d];
-      node && (node.children || (node.children = [])).push(faces[i]);
-    });
+    attach(faces, parents);
 
     // the face that contains the point, or is the nearest
     let last = faces[0];

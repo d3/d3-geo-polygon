@@ -1,83 +1,12 @@
 import {geoCentroid as centroid, geoGnomonic as gnomonic} from "d3-geo";
-import {pi} from "./math.js";
-import {cartesian, cartesianCross, cartesianDegrees, cartesianDot, sphericalDegrees} from "./cartesian.js";
-import polyhedral from "./polyhedral/index.js";
-import octahedron from "./polyhedral/octahedron.js";
+import octahedral from "./polyhedral/octahedron.js";
 
 export default function(faceProjection = ((face) => {
   const c = face.length === 6 ? centroid({type: "MultiPoint", coordinates: face}) : face[0];
   return gnomonic().scale(1).translate([0, 0]).rotate([-c[0], -c[1]]);
 })) {
-  const w5 = octahedron.map((face) => {
-    const xyz = face.map(cartesianDegrees);
-    const n = xyz.length;
-    const hexagon = [];
-    let a = xyz[n - 1], b;
-    for (let i = 0; i < n; ++i) {
-      b = xyz[i];
-      hexagon.push(sphericalDegrees([
-        a[0] * 0.9486832980505138 + b[0] * 0.31622776601683794,
-        a[1] * 0.9486832980505138 + b[1] * 0.31622776601683794,
-        a[2] * 0.9486832980505138 + b[2] * 0.31622776601683794
-      ]), sphericalDegrees([
-        b[0] * 0.9486832980505138 + a[0] * 0.31622776601683794,
-        b[1] * 0.9486832980505138 + a[1] * 0.31622776601683794,
-        b[2] * 0.9486832980505138 + a[2] * 0.31622776601683794
-      ]));
-      a = b;
-    }
-    return hexagon;
-  });
-
-  const cornerNormals = [];
-
-  const parents = [-1, 0, 0, 1, 0, 1, 4, 5];
-
-  w5.forEach((hexagon, j) => {
-    const face = octahedron[j],
-        n = face.length,
-        normals = cornerNormals[j] = [];
-    for (let i = 0; i < n; ++i) {
-      w5.push([
-        face[i],
-        hexagon[(i * 2 + 2) % (2 * n)],
-        hexagon[(i * 2 + 1) % (2 * n)]
-      ]);
-      parents.push(j);
-      normals.push(cartesianCross(
-        cartesianDegrees(hexagon[(i * 2 + 2) % (2 * n)]),
-        cartesianDegrees(hexagon[(i * 2 + 1) % (2 * n)])
-      ));
-    }
-  });
-
-  const faces = w5.map((face) => ({
-    project: faceProjection(face),
-    face
-  }));
-
-  parents.forEach((d, i) => {
-    const parent = faces[d];
-    parent && (parent.children || (parent.children = [])).push(faces[i]);
-  });
-
-  function face(lambda, phi) {
-    const p = cartesian([lambda, phi]);
-
-    const hexagon = lambda < -pi / 2 ? phi < 0 ? 6 : 4
-        : lambda < 0 ? phi < 0 ? 2 : 0
-        : lambda < pi / 2 ? phi < 0 ? 3 : 1
-        : phi < 0 ? 7 : 5;
-
-    const n = cornerNormals[hexagon];
-
-    return faces[cartesianDot(n[0], p) < 0 ? 8 + 3 * hexagon
-        : cartesianDot(n[1], p) < 0 ? 8 + 3 * hexagon + 1
-        : cartesianDot(n[2], p) < 0 ? 8 + 3 * hexagon + 2
-        : hexagon];
-  }
-
-  return polyhedral(faces[0], face)
+  // the corners are cut in the direction of 3a + b, whose length is √10
+  return octahedral(faceProjection, undefined, () => [0.9486832980505138, 0.31622776601683794])
     .angle(-30)
     .scale(110.625)
     .center([0, 45]);

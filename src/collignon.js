@@ -1,7 +1,6 @@
 import {geoCentroid as centroid, geoProjection as projection} from "d3-geo";
-import {abs, asin, epsilon, pi, sin, sqrt, sqrtPi} from "./math.js";
-import polyhedral from "./polyhedral/index.js";
-import octahedron from "./polyhedral/octahedron.js";
+import {abs, asin, epsilon, sin, sqrt, sqrtPi} from "./math.js";
+import octahedral from "./polyhedral/octahedron.js";
 
 // code duplicated from d3-geo-projection
 export function collignonRaw(lambda, phi) {
@@ -30,19 +29,7 @@ export default function(faceProjection = (face) => {
   const c = centroid({type: "MultiPoint", coordinates: face});
   return projection(collignonK).translate([0, 0]).scale(1).rotate(c[1] > 0 ? [-c[0], 0] : [180 - c[0], 180]);
 }) {
-  const faces = octahedron.map((face) => ({face, project: faceProjection(face)}));
-
-  [-1, 0, 0, 1, 0, 1, 4, 5].forEach((d, i) => {
-    const node = faces[d];
-    node && (node.children || (node.children = [])).push(faces[i]);
-  });
-
-  return polyhedral(
-    faces[0],
-    (lambda, phi) => faces[lambda < -pi / 2 ? phi < 0 ? 6 : 4
-            : lambda < 0 ? phi < 0 ? 2 : 0
-            : lambda < pi / 2 ? phi < 0 ? 3 : 1
-            : phi < 0 ? 7 : 5])
+  return octahedral(faceProjection)
     .angle(-30)
     .scale(121.906)
     .center([0, 48.5904]);
