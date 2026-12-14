@@ -164,6 +164,17 @@ Exponent. Useful values include 0.59 (default, minimizes angular distortion of t
 
 Horizontal shift. Defaults to 1.16.
 
+<a href="#geoCalm" name="geoCalm">#</a> d3.<b>geoCalm</b>() · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/calm.js), [Examples](https://map-projections.net/single-view/calm-projection)
+<br><a href="#geoCalmRaw" name="geoCalmRaw">#</a> d3.<b>geoCalmRaw</b>(<i>shift</i>)
+
+[<picture><source media="(prefers-color-scheme: dark)" srcset="https://d3.github.io/d3-geo-polygon/snapshots/calm-dark.png"><img width="480" alt="world map" src="https://d3.github.io/d3-geo-polygon/snapshots/calm.png"></picture>](https://chemistzombie.github.io/2019/04/04/a-review-of-some-tetrahedral-projections.html)
+
+CALM, the Conformal AuthaGraph-Like Map, designed by Farhan Adrian (2019): L. P. Lee’s conformal projection of the tetrahedron (1965), laid out like Hajime Narukawa’s AuthaGraph as a strip of four triangles that wraps around horizontally. The default aspect is that of Justin Kunimune’s map designer (latitude 77°, longitude 143°, central meridian −163°), which puts the vertices of the tetrahedron in the Arctic, Atlantic, Indian and South Pacific oceans.
+
+<a href="#calm_shift" name="calm_shift">#</a> <i>calm</i>.<b>shift</b>([<i>shift</i>])
+
+The horizontal position of the map, as a fraction of its width. Shifts that differ by 1 give the same map. Defaults to −0.072, the position of the CALM map on [map-projections.net](https://map-projections.net/single-view/calm-projection). At 0, the map is symmetric, with a face in the middle; 0.25, 0.5 and 0.75 are the other symmetric positions. Setting the shift also sets the [center](https://d3js.org/d3-geo/projection#projection_center), to keep the map centered on the translate point.
+
 <a href="#geoTetrahedralLee" name="geoTetrahedralLee">#</a> d3.<b>geoTetrahedralLee</b>() · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/tetrahedralLee.js), [Examples](https://observablehq.com/@fil/lee-projection)
 <br><a href="#geoLeeRaw" name="geoLeeRaw">#</a> d3.<b>geoLeeRaw</b>
 

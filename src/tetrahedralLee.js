@@ -20,7 +20,7 @@ import voronoi from "./polyhedral/voronoi.js";
 
 // w1 = gamma(1/3) * gamma(1/2) / 3 / gamma(5/6);
 // https://bl.ocks.org/Fil/1aeff1cfda7188e9fbf037d8e466c95c
-const w1 = 1.4021821053254548;
+export const w1 = 1.4021821053254548;
 
 // McIlroy table for G page 16
 const G0 = [
