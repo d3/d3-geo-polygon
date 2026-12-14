@@ -9,6 +9,7 @@ import {
   geoClipPolygon,
   geoCox,
   geoCahillKeyes,
+  geoCalm,
   geoComplexLog,
   geoCubic,
   geoDeltoidal,
@@ -87,6 +88,10 @@ export async function cox() {
 
 export async function cahillKeyes() {
   return renderWorld(geoCahillKeyes().precision(0.1));
+}
+
+export async function calm() {
+  return renderWorld(geoCalm().precision(0.1));
 }
 
 export async function complexLog() {
