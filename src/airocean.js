@@ -5,7 +5,7 @@
  * Enrico Spinielli (2017) and Philippe Rivière (2017, 2018)
  *
  */
-import { atan, degrees, epsilon, min } from "./math.js";
+import { epsilon, min } from "./math.js";
 import polyhedral, {attach} from "./polyhedral/index.js";
 import { default as grayFullerRaw } from "./grayfuller.js";
 import {
@@ -13,41 +13,11 @@ import {
   geoGnomonic as gnomonic,
   geoProjection as projection
 } from "d3-geo";
-import { range } from "d3-array";
+import icosahedron from "./polyhedral/icosahedron.js";
 import { cartesian, cartesianCross, cartesianDegrees, cartesianDot, cartesianNormalize } from "./cartesian.js";
 
 function airoceanRaw(faceProjection) {
-  const theta = atan(0.5) * degrees;
-
-  // construction inspired by
-  // https://en.wikipedia.org/wiki/Regular_icosahedron#Spherical_coordinates
-  const vertices = [[0, 90], [0, -90]].concat(
-    range(10).map((i) => [(i * 36 + 180) % 360 - 180, i & 1 ? theta : -theta])
-  );
-
-  // icosahedron
-  const polyhedron = [
-    [0, 3, 11],
-    [0, 5, 3],
-    [0, 7, 5],
-    [0, 9, 7],
-    [0, 11, 9], // North
-    [2, 11, 3],
-    [3, 4, 2],
-    [4, 3, 5],
-    [5, 6, 4],
-    [6, 5, 7],
-    [7, 8, 6],
-    [8, 7, 9],
-    [9, 10, 8],
-    [10, 9, 11],
-    [11, 2, 10], // Equator
-    [1, 2, 4],
-    [1, 4, 6],
-    [1, 6, 8],
-    [1, 8, 10],
-    [1, 10, 2] // South
-  ].map((face) => face.map((i) => vertices[i]));
+  const polyhedron = icosahedron.map((face) => face.slice());
 
   // add centroid
   polyhedron.forEach((face) => (face.centroid = centroid({ type: "MultiPoint", coordinates: face })));
