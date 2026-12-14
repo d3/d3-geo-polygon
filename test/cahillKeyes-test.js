@@ -13,6 +13,16 @@ it("Cahill-Keyes is continuous at the 75th parallel", function () {
   }
 });
 
+it("Cahill-Keyes is continuous at the 15th parallel", function () {
+  const raw = geoCahillKeyesRaw(10000);
+  const radians = Math.PI / 180;
+  for (let lambda = -180; lambda <= 180; lambda += 0.1) {
+    const a = raw(lambda * radians, 15 * radians);
+    const b = raw(lambda * radians, (15 + 1e-4) * radians);
+    assert(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1, `${lambda}: ${a} ${b}`);
+  }
+});
+
 it("Cahill-Keyes raw scales with mg", function () {
   const raw = geoCahillKeyesRaw(10000);
   const raw1 = geoCahillKeyesRaw(1);
