@@ -40,7 +40,12 @@ const ASIN_ONE_THD = asin(1 / 3),
     [-ASIN_ONE_THD, (2 * pi) / 3, pi, (5 * pi) / 6, 3, 0],
     [-ASIN_ONE_THD, (-2 * pi) / 3, pi, pi / 6, -3, 0],
   ],
-  height = 2 * sqrt3; // the width is 6
+  // the tetrahedron, wide, cut at a vertex: its symmetries on the sphere and in
+  // the plane, and its size in the plane
+  sphereSym = 3,
+  planarSym = 6,
+  width = 6,
+  height = 2 * sqrt3;
 
 export function imagoRaw(k) {
   function faceProject(lon, lat) {
@@ -108,14 +113,14 @@ export function imagoRaw(k) {
       if (lat1 > latR) (latR = lat1), (centrum = c);
     }
     const lonR = obliquifyLon(lat, lon, latR, centrum),
-      lonR0 = floor((lonR + pi / 3) / ((2 * pi) / 3)) * ((2 * pi) / 3),
+      lonR0 = floor((lonR + pi / sphereSym) / ((2 * pi) / sphereSym)) * ((2 * pi) / sphereSym),
       [r, th0] = faceProject(lonR - lonR0, latR),
-      th = th0 + centrum[3] + (lonR0 * 3) / 6,
+      th = th0 + centrum[3] + (lonR0 * sphereSym) / planarSym,
       x0 = centrum[4],
       x = r * cos(th) + x0,
       y = r * sin(th) + centrum[5];
     // rotate the points that are out of bounds
-    return abs(x) > 3 ? [2 * x0 - x, -y]
+    return abs(x) > width / 2 ? [2 * x0 - x, -y]
       : abs(y) > height / 2 ? [-x, height * sign(y) - y]
       : [x, y];
   }
@@ -129,9 +134,9 @@ export function imagoRaw(k) {
     }
     const [lat0, lon0, tht0, th0, x0, y0] = centrum,
       th = atan2(y - y0, x - x0) - th0,
-      thBase = floor((th + pi / 6) / ((2 * pi) / 6)) * ((2 * pi) / 6),
+      thBase = floor((th + pi / planarSym) / ((2 * pi) / planarSym)) * ((2 * pi) / planarSym),
       [lat1, l] = faceInverse(r, th - thBase),
-      lon1 = (thBase * 6) / 3 + l + tht0,
+      lon1 = (thBase * planarSym) / sphereSym + l + tht0,
       latf = asin(sin(lat0) * sin(lat1) - cos(lat0) * cos(lon1) * cos(lat1)),
       innerFunc = sin(lat1) / cos(lat0) / cos(latf) - tan(lat0) * tan(latf);
     return [
@@ -240,13 +245,13 @@ export default function () {
       border.unshift(
         p.invert([
           1.5 * height - e,
-          (3 * i) / N,
+          ((width / 2) * i) / N,
         ])
       );
       border.push(
         p.invert([
           -0.5 * height + e,
-          (3 * i) / N,
+          ((width / 2) * i) / N,
         ])
       );
     }
