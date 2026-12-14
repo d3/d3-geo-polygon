@@ -28,7 +28,6 @@ export function geoInterruptedMollweide() { return clipInterrupted(interruptedMo
 export function geoInterruptedMollweideHemispheres() { return clipInterrupted(interruptedMollweideHemispheres.apply(this, arguments)); }
 export function geoInterruptedSinuMollweide() { return clipInterrupted(interruptedSinuMollweide.apply(this, arguments)); }
 export function geoInterruptedSinusoidal() { return clipInterrupted(interruptedSinusoidal.apply(this, arguments)); }
-export function geoTwoPointEquidistant() { return clipTwoPointEquidistant.apply(this, arguments); }
 export function geoTwoPointEquidistantUsa() { return geoTwoPointEquidistant([-158, 21.5], [-77, 39]); }
 
 function reclip(projection, vertical = false) {
@@ -101,7 +100,7 @@ function clipInterrupted(projection) {
   return reset(projection);
 }
 
-function clipTwoPointEquidistant(a, b) {
+export function geoTwoPointEquidistant(a, b) {
   const epsilon = 1e-3;
   const u = geoDistance(a, b) * 90 / Math.PI + epsilon;
   const ellipse = {
