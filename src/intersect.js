@@ -4,7 +4,7 @@ import {cartesian, cartesianCross, cartesianDot, cartesianEqual, spherical} from
 class intersectSegment {
   constructor(from, to) {
     this.from = from, this.to = to;
-    this.normal = cartesianCross(from, to);
+    this.normal = cartesianCross(from, [to[0] - from[0], to[1] - from[1], to[2] - from[2]]);
     this.fromNormal = cartesianCross(this.normal, from);
     this.toNormal = cartesianCross(this.normal, to);
     this.l = acos(cartesianDot(from, to));
