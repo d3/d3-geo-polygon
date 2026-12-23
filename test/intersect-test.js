@@ -139,3 +139,12 @@ it("spherical intersections", function () {
     )
   );
 });
+
+it("spherical intersections of short arcs", function () {
+  // the diagonals of a square of 20 cm
+  assertInDelta(
+    geoIntersectArc([[10 - 1e-6, 45 - 1e-6], [10 + 1e-6, 45 + 1e-6]], [[10 - 1e-6, 45 + 1e-6], [10 + 1e-6, 45 - 1e-6]]),
+    [10, 45],
+    1e-12
+  );
+});
