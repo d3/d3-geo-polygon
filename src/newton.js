@@ -19,7 +19,9 @@ export function solve(f, y, x) {
 // Solve f(a,b) = [x,y]
 export function solve2d(f, MAX_ITERATIONS = 40, eps = epsilon2) {
   return (x, y, a = 0, b = 0) => {
-    let err2, da, db, t = 1;
+    let err2, da, db, t = 1,
+      ea = a > 0 ? -epsilon : epsilon,
+      eb = b > 0 ? -epsilon : epsilon;
     for (let i = 0; i < MAX_ITERATIONS; ++i) {
       const p = f(a, b),
         // diffs
@@ -40,10 +42,11 @@ export function solve2d(f, MAX_ITERATIONS = 40, eps = epsilon2) {
       // after half a step, try three quarters of the next, then 15/16…
       t = t < 0.5 ? 1 : t * (2 - t);
 
-      // partial derivatives
-      const ea = (a > 0 ? -1 : 1) * eps,
-        eb = (b > 0 ? -1 : 1) * eps,
-        pa = f(a + ea, b),
+      // partial derivatives; the differences are taken backward (toward the
+      // origin at first), where f is defined and continuous
+      if (abs(da) > epsilon) ea = da > 0 ? -epsilon : epsilon;
+      if (abs(db) > epsilon) eb = db > 0 ? -epsilon : epsilon;
+      const pa = f(a + ea, b),
         pb = f(a, b + eb),
         dxa = (pa[0] - p[0]) / ea,
         dya = (pa[1] - p[1]) / ea,
