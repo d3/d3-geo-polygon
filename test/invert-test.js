@@ -137,6 +137,16 @@ it("inverse Cahill-Keyes", function () {
   });
 });
 
+it("inverse Cahill-Keyes, near the poles", function () {
+  const projection = geoCahillKeyes();
+  for (const y of [89.9, 89.99, 89.999, 90]) {
+    for (let x = -175; x < 180; x += 10) {
+      assertInverse(projection, [x, y]);
+      assertInverse(projection, [x, -y]);
+    }
+  }
+});
+
 it("inverse Cahill-Keyes, on a grid and on the cuts", function () {
   const projection = geoCahillKeyes();
   assertInverseGrid(projection, 10, 5);
