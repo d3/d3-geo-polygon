@@ -19,7 +19,7 @@ export function solve(f, y, x) {
 // Solve f(a,b) = [x,y]
 export function solve2d(f, MAX_ITERATIONS = 40, eps = epsilon2) {
   return (x, y, a = 0, b = 0) => {
-    let err2, da, db;
+    let err2, da, db, t = 1;
     for (let i = 0; i < MAX_ITERATIONS; ++i) {
       const p = f(a, b),
         // diffs
@@ -32,9 +32,13 @@ export function solve2d(f, MAX_ITERATIONS = 40, eps = epsilon2) {
       if (err2 !== undefined && !(h <= err2)) {
         a -= da /= 2;
         b -= db /= 2;
+        t /= 2;
         continue;
       }
       err2 = h;
+      // if f is discontinuous at the solution, each full step overshoots it;
+      // after half a step, try three quarters of the next, then 15/16…
+      t = t < 0.5 ? 1 : t * (2 - t);
 
       // partial derivatives
       const ea = (a > 0 ? -1 : 1) * eps,
@@ -47,8 +51,8 @@ export function solve2d(f, MAX_ITERATIONS = 40, eps = epsilon2) {
         dyb = (pb[1] - p[1]) / eb,
         // determinant
         D = dyb * dxa - dya * dxb,
-        // newton step — or half-step for small D
-        l = (abs(D) < 0.5 ? 0.5 : 1) / D;
+        // a fraction t of the newton step — or of a half-step for small D
+        l = (abs(D) < 0.5 ? 0.5 : 1) * t / D;
       da = (ty * dxb - tx * dyb) * l;
       db = (tx * dya - ty * dxa) * l;
       // we're crawling; stop at the last evaluated point, in case f is
