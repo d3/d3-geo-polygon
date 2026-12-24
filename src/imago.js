@@ -15,7 +15,7 @@ import {
   epsilon,
   floor,
   halfPi,
-  hypot,
+  norm,
   pi,
   pow,
   sign,
@@ -129,7 +129,7 @@ export function imagoRaw(k) {
     if (isNaN(x) || isNaN(y)) return null;
     let r = Infinity, centrum;
     for (const c of centrums) {
-      const rc = hypot(x - c[4], y - c[5]);
+      const rc = norm(x - c[4], y - c[5]);
       if (rc < r) (r = rc), (centrum = c); // the centrum that minimises r
     }
     const [lat0, lon0, tht0, th0, x0, y0] = centrum,

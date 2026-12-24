@@ -41,3 +41,9 @@ export function tanh(x) {
   return (x - 1) / (x + 1);
 }
 
+
+// The length of a vector of 2 or 3 coordinates. Unlike Math.hypot, it does not
+// guard against overflow and underflow, and is faster.
+export function norm(x, y, z = 0) {
+  return Math.sqrt(x * x + y * y + z * z);
+}

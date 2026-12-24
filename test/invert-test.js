@@ -4,6 +4,7 @@ import { geoDistance } from "d3-geo";
 import {
   geoAirocean,
   geoCahillKeyes,
+  geoCahillKeyesRaw,
   geoComplexLog,
   geoCox,
   geoCubic,
@@ -140,6 +141,13 @@ it("inverse Cahill-Keyes, on a grid and on the cuts", function () {
     assertInverse(projection, [x, 74.95]);
     assertInverse(projection, [x, -74.95]);
   }
+});
+
+it("inverse Cahill-Keyes, outside the map", function () {
+  const projection = geoCahillKeyes();
+  for (const p of [[0, 250], [120, 100], [480, 500], [840, 100], [960, 250]])
+    assert.strictEqual(projection.invert(p), undefined, `[${p}]`);
+  assert.deepStrictEqual(geoCahillKeyesRaw(10000).invert(-30000, -20000), [NaN, NaN]);
 });
 
 it("inverse complex log", function () {

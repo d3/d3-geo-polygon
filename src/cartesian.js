@@ -1,4 +1,4 @@
-import {atan2, cos, degrees, epsilon2, radians, sin, sqrt, hypot} from "./math.js";
+import {atan2, cos, degrees, epsilon2, norm, radians, sin, sqrt} from "./math.js";
 
 // The point can be any positive multiple of a unit vector.
 export function spherical(cartesian) {
@@ -28,7 +28,7 @@ export function cartesianCross(a, b) {
 }
 
 export function cartesianNormalize(d) {
-  const l = hypot(d[0], d[1], d[2]);
+  const l = norm(d[0], d[1], d[2]);
   return [d[0] / l, d[1] / l, d[2] / l];
 }
 

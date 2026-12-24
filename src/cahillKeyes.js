@@ -6,7 +6,7 @@
  * Ported to D3.js by Enrico Spinielli (2013)
  *
  */
-import { abs, cos, degrees, epsilon, hypot, pi, radians, sin, sign, sqrt, tan } from "./math.js";
+import { abs, cos, degrees, epsilon, norm, pi, radians, sin, sign, sqrt, tan } from "./math.js";
 import { cartesian, cartesianCross, cartesianDegrees, cartesianDot, sphericalDegrees } from "./cartesian.js";
 import polyhedral from "./polyhedral/index.js";
 import { geoCentroid as centroid, geoProjection as projection } from "d3-geo";
@@ -149,7 +149,7 @@ export function cahillKeyesRaw(mg) { // mg: the magic scaling length
 
   // distance between two 2D coordinates
   function distance(p1, p2) {
-    return hypot(p1[0] - p2[0], p1[1] - p2[1]);
+    return norm(p1[0] - p2[0], p1[1] - p2[1]);
   }
 
   // return 2D point at position length/totallength of the line
@@ -347,7 +347,7 @@ export function cahillKeyesRaw(mg) { // mg: the magic scaling length
     const p = solver(x, y, lambda, phi);
     const q = forward(p[0], p[1]);
     // reject a solution that did not converge
-    return hypot(q[0] - x, q[1] - y) < epsilon * mg ? p : [NaN, NaN];
+    return norm(q[0] - x, q[1] - y) < epsilon * mg ? p : [NaN, NaN];
   };
 
   return forward;
