@@ -75,6 +75,18 @@ If <i>geometry</i> is specified, sets the clipping polygon to the geometry and r
 
 Whether the projection should clip points. If <i>clipPoint</i> is false, the clip function only clips line and polygon geometries. If <i>clipPoint</i> is true, points outside the clipping polygon are not projected. Typically set to false when the projection covers the whole sphere, to make sure that all points —even those on the edge of the clipping polygon— get projected.
 
+<a name="geoClip" href="#geoClip">#</a> d3.<b>geoClip</b>(<i>object</i>, <i>clip</i>) · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/clip/object.js)
+
+Returns a copy of the GeoJSON *object*, clipped with the specified *clip* function. For example, to clip a feature collection to a polygon:
+
+```js run=false
+const clipped = geoClip(collection, geoClipPolygon(polygon));
+```
+
+The *clip* function can also be one of d3-geo’s, such as [geoClipCircle](https://d3js.org/d3-geo/projection#geoClipCircle). To clip to a circle that is not centered on [0°, 0°], use geoClipPolygon with a [geoCircle](https://d3js.org/d3-geo/shape#geoCircle).
+
+Features keep their id and properties; the geometry of a feature that is outside of the clip region is null. Coordinates are in degrees, and lines are great arcs. The result is spherical, like the input: a polygon can cross the antimeridian or contain a pole.
+
 <a name="geoIntersectArc" href="#geoIntersectArc">#</a> d3.<b>geoIntersectArc</b>(<i>arcs</i>) · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/intersect.js), [Examples](https://observablehq.com/@fil/spherical-intersection)
 
 Given two spherical arcs [point0, point1] and [point2, point3], returns their intersection, or undefined if there is none. See “[Spherical Intersection](https://observablehq.com/@fil/spherical-intersection)”.

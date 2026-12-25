@@ -1,3 +1,4 @@
+export {default as geoClip} from "./clip/object.js";
 export {default as geoClipPolygon} from "./clip/polygon.js";
 export {default as geoIntersectArc} from "./intersect.js";
 export {default as geoPolyhedral} from "./polyhedral/index.js";
