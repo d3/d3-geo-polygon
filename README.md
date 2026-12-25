@@ -83,7 +83,7 @@ Given two spherical arcs [point0, point1] and [point2, point3], returns their in
 
 New projections are introduced:
 
-<a href="#geoPolyhedralVoronoi" name="geoPolyhedralVoronoi">#</a> d3.<b>geoPolyhedralVoronoi</b>([<i>parents</i>], [<i>polygons</i>], [<i>faceProjection</i>], [<i>faceFind</i>]) · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/polyhedral/voronoi.js)
+<a href="#geoPolyhedralVoronoi" name="geoPolyhedralVoronoi">#</a> d3.<b>geoPolyhedralVoronoi</b>([<i>parents</i>], [<i>polygons</i>], [<i>faceProjection</i>], [<i>faceFind</i>]) · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/polyhedral/voronoi.js), [Examples](https://observablehq.com/@fil/voronoi-projection)
 
 Returns a polyhedral projection based on the *polygons*, arranged in a tree. 
 
@@ -105,15 +105,15 @@ The cubic projection.
 
 The pentagonal dodecahedral projection.
 
-<a href="#geoRhombic" name="geoRhombic">#</a> d3.<b>geoRhombic</b>() · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/polyhedral/rhombic.js), [Examples](https://observablehq.com/d/881a8431e638b408)
+<a href="#geoRhombic" name="geoRhombic">#</a> d3.<b>geoRhombic</b>() · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/polyhedral/rhombic.js), [Examples](https://observablehq.com/@fil/rhombic)
 
-[<picture><source media="(prefers-color-scheme: dark)" srcset="https://d3.github.io/d3-geo-polygon/snapshots/rhombic-dark.png"><img width="480" alt="world map" src="https://d3.github.io/d3-geo-polygon/snapshots/rhombic.png"></picture>](https://observablehq.com/d/881a8431e638b408)
+[<picture><source media="(prefers-color-scheme: dark)" srcset="https://d3.github.io/d3-geo-polygon/snapshots/rhombic-dark.png"><img width="480" alt="world map" src="https://d3.github.io/d3-geo-polygon/snapshots/rhombic.png"></picture>](https://observablehq.com/@fil/rhombic)
 
 The rhombic dodecahedral projection.
 
-<a href="#geoDeltoidal" name="geoDeltoidal">#</a> d3.<b>geoDeltoidal</b>() · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/polyhedral/deltoidal.js), [Examples](https://observablehq.com/d/881a8431e638b408)
+<a href="#geoDeltoidal" name="geoDeltoidal">#</a> d3.<b>geoDeltoidal</b>() · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/polyhedral/deltoidal.js), [Examples](https://observablehq.com/@fil/deltoidal)
 
-[<picture><source media="(prefers-color-scheme: dark)" srcset="https://d3.github.io/d3-geo-polygon/snapshots/deltoidal-dark.png"><img width="480" alt="world map" src="https://d3.github.io/d3-geo-polygon/snapshots/deltoidal.png"></picture>](https://observablehq.com/d/881a8431e638b408)
+[<picture><source media="(prefers-color-scheme: dark)" srcset="https://d3.github.io/d3-geo-polygon/snapshots/deltoidal-dark.png"><img width="480" alt="world map" src="https://d3.github.io/d3-geo-polygon/snapshots/deltoidal.png"></picture>](https://observablehq.com/@fil/deltoidal)
 
 The deltoidal hexecontahedral projection.
 
@@ -168,7 +168,7 @@ Default aspect uses _projection_.rotate([30, 180]) and has the North Pole at the
 
 The Cox conformal projection.
 
-<a href="#geoComplexLog" name="geoComplexLog">#</a> d3.<b>geoComplexLog</b>([<i>planarProjectionRaw</i>[<i>, cutoffLatitude</i>]]) · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/complexLog.js), [Example](https://cgmi.github.io/complex-log-projection/)
+<a href="#geoComplexLog" name="geoComplexLog">#</a> d3.<b>geoComplexLog</b>([<i>planarProjectionRaw</i>[<i>, cutoffLatitude</i>]]) · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/complexLog.js), [Examples](https://observablehq.com/@fil/the-complex-logarithm-projection), [Demo](https://cgmi.github.io/complex-log-projection/)
 <br><a href="#geoComplexLogRaw" name="geoComplexLogRaw">#</a> d3.<b>geoComplexLogRaw</b>([<i>planarProjectionRaw</i>])
 
 [<picture><source media="(prefers-color-scheme: dark)" srcset="https://d3.github.io/d3-geo-polygon/snapshots/complexLog-dark.png"><img width="480" alt="world map" src="https://d3.github.io/d3-geo-polygon/snapshots/complexLog.png"></picture>](https://cgmi.github.io/complex-log-projection/)
@@ -275,11 +275,11 @@ Alan K. Philbrick’s interrupted sinu-Mollweide projection.
 
 An interrupted sinusoidal projection with asymmetrical lobe boundaries.
 
-<a href="#geoTwoPointEquidistant" name="geoTwoPointEquidistant">#</a> d3.<b>geoTwoPointEquidistant</b>(point0, point1) · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/reclip.js)
+<a href="#geoTwoPointEquidistant" name="geoTwoPointEquidistant">#</a> d3.<b>geoTwoPointEquidistant</b>(point0, point1) · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/reclip.js), [Examples](https://observablehq.com/@d3/two-point-equidistant)
 
 The two-point equidistant projection, displaying 99.9996% of the sphere thanks to polygon clipping.
 
-<a href="#geoTwoPointEquidistantUsa" name="geoTwoPointEquidistantUsa">#</a> d3.<b>geoTwoPointEquidistantUsa</b>() · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/reclip.js)
+<a href="#geoTwoPointEquidistantUsa" name="geoTwoPointEquidistantUsa">#</a> d3.<b>geoTwoPointEquidistantUsa</b>() · [Source](https://github.com/d3/d3-geo-polygon/blob/main/src/reclip.js), [Examples](https://observablehq.com/@d3/two-point-equidistant)
 
 [<picture><source media="(prefers-color-scheme: dark)" srcset="https://d3.github.io/d3-geo-polygon/snapshots/twoPointEquidistantUsa-dark.png"><img width="480" alt="world map" src="https://d3.github.io/d3-geo-polygon/snapshots/twoPointEquidistantUsa.png"></picture>](https://observablehq.com/@d3/two-point-equidistant)
 
