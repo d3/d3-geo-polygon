@@ -142,9 +142,10 @@ export default function(tree, face) {
       tolerance2 = (epsilon * max(x1 - x0, y1 - y0)) ** 2;
     }
     let inside = false, d2 = Infinity;
-    for (const ring of rings) {
-      for (let i = 0, n = ring.length, [x0, y0] = ring[n - 1]; i < n; ++i) {
-        const [x1, y1] = ring[i], dx = x1 - x0, dy = y1 - y0;
+    for (let j = 0; j < rings.length; ++j) {
+      const ring = rings[j];
+      for (let i = 0, n = ring.length, x0 = ring[n - 1][0], y0 = ring[n - 1][1]; i < n; ++i) {
+        const x1 = ring[i][0], y1 = ring[i][1], dx = x1 - x0, dy = y1 - y0;
         const t = max(0, min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy) || 0));
         if ((y1 > y) !== (y0 > y) && x < x0 + dx * (y - y0) / dy) inside = !inside;
         d2 = min(d2, (x - x0 - t * dx) ** 2 + (y - y0 - t * dy) ** 2);
