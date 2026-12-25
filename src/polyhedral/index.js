@@ -1,4 +1,4 @@
-import {extent, least} from "d3-array";
+import {extent} from "d3-array";
 import {geoArea, geoBounds as bounds, geoCentroid as centroid, geoInterpolate as interpolate, geoProjection as projection} from "d3-geo";
 import clipPolygon from "../clip/polygon.js";
 import {cartesianDegrees, cartesianDot} from "../cartesian.js";
@@ -19,6 +19,7 @@ export default function(tree, face) {
   function recurse(node, parent) {
     nodes.push(node);
     node.edges = faceEdges(node.face);
+    node.centroid = faceCentroid(node.face);
     // Find shared edge.
     if (parent.face) {
       const shared = node.shared = node.face.filter((a) => parent.face.some((b) => pointEqual(a, b)));
@@ -47,17 +48,29 @@ export default function(tree, face) {
       : [point[0], -point[1]];
   }
 
-  if (hasInverse(tree)) forward.invert = function(x, y) {
-    const candidates = [];
-    const coordinates = faceInvert(x, -y, candidates) || faceInvertNear(candidates);
-    return coordinates && (coordinates[0] *= radians, coordinates[1] *= radians, coordinates);
-  };
+  if (hasInverse(tree)) {
+    // The inverse transform and the projected centroid of each face; the centroid
+    // in cartesian coordinates, and the cosine of the angle to the farthest vertex.
+    for (const node of nodes) {
+      const t = node.transform, a = cartesianDegrees(node.centroid);
+      node.inverse = t && inverse(t);
+      node.center = apply(t, node.project(node.centroid));
+      node.axis = a;
+      node.cosRadius = min(...node.face.map((v) => cartesianDot(a, cartesianDegrees(v))));
+    }
+
+    forward.invert = function(x, y) {
+      const candidates = [];
+      const coordinates = faceInvert(x, -y, candidates) || faceInvertNear(candidates);
+      return coordinates && (coordinates[0] *= radians, coordinates[1] *= radians, coordinates);
+    };
+  }
 
   // Tries first the face whose projected centroid is nearest, then the face
   // that contains the inverted point, and so on; then all the other faces.
   function faceInvert(x, y, candidates) {
     const tried = new Set();
-    let next = least(nodes, ({center: [u, v]}) => (x - u) ** 2 + (y - v) ** 2);
+    let next = nearest(x, y);
     for (let i = 0; next || i < nodes.length;) {
       const node = next || nodes[i++];
       next = null;
@@ -73,6 +86,16 @@ export default function(tree, face) {
         if (nodes.includes(face)) next = face; // the tree might not hold all the faces
       }
     }
+  }
+
+  // The face whose projected centroid is nearest to the point.
+  function nearest(x, y) {
+    let d0 = Infinity, closest;
+    for (const node of nodes) {
+      const c = node.center, d = (x - c[0]) ** 2 + (y - c[1]) ** 2;
+      if (d < d0) d0 = d, closest = node;
+    }
+    return closest;
   }
 
   // A point on the edge of a face can be assigned to a neighboring face by
@@ -98,16 +121,6 @@ export default function(tree, face) {
   const geometry = {type: "MultiPolygon", coordinates: [[p]]};
   outline(p, tree);
   p.push(p[0]);
-  // the faces’ inverse transforms and projected centroids, for the inverse; the
-  // centroids in cartesian coordinates, and the cosine of the angle to the
-  // farthest vertex
-  for (const node of nodes) {
-    const t = node.transform, c = node.project(node.centroid), a = cartesianDegrees(node.centroid);
-    node.inverse = t && inverse(t);
-    node.center = apply(t, c);
-    node.axis = a;
-    node.cosRadius = min(...node.face.map((v) => cartesianDot(a, cartesianDegrees(v))));
-  }
   const clip = clipPolygon(geometry).clipPoint(geoArea(geometry) < 4 * Math.PI - 0.1);
   proj.preclip(clip);
 
@@ -150,15 +163,8 @@ export default function(tree, face) {
 function outline(points, node, parent) {
   const edges = node.edges,
       n = edges.length,
-      b = bounds({type: "MultiPoint", coordinates: node.face.filter((d) => abs(d[1]) !== 90)}),
-      dx = b[1][0] - b[0][0],
-      // the edges, from the edge shared with the parent
-      j = edges.indexOf(parent) + 1;
+      j = edges.indexOf(parent) + 1; // start after the edge shared with the parent
   let inside = false;
-  // TODO
-  node.centroid = dx === 180 || dx === 360
-      ? [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2]
-      : centroid({type: "MultiPoint", coordinates: node.face});
   for (let i = 0; i < n; ++i) {
     const edge = edges[(i + j) % n];
     if (Array.isArray(edge)) {
@@ -172,6 +178,16 @@ function outline(points, node, parent) {
       if (edge !== parent) outline(points, edge, node);
     }
   }
+}
+
+// The centroid of a face.
+function faceCentroid(face) {
+  const b = bounds({type: "MultiPoint", coordinates: face.filter((d) => abs(d[1]) !== 90)}),
+      dx = b[1][0] - b[0][0];
+  // TODO
+  return dx === 180 || dx === 360
+      ? [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2]
+      : centroid({type: "MultiPoint", coordinates: face});
 }
 
 // Converts an array of n face vertices to an array of n edges.
