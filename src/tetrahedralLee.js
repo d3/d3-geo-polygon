@@ -3,12 +3,11 @@ import {
   geoStereographicRaw,
   geoCentroid
 } from "d3-geo";
-import { abs, asin, degrees, sqrt } from "./math.js";
+import { abs, asin, degrees, norm, sqrt } from "./math.js";
 import {
   complexAdd,
   complexDivide,
   complexMul,
-  complexNorm,
   complexPolynomial,
   complexPow,
   complexRoot3,
@@ -44,7 +43,7 @@ export function leeRaw(lambda, phi) {
   // rotate to have s ~= 1
   const rot = complexRoot3(z);
 
-  const n = complexNorm(z);
+  const n = norm(...z);
 
   if (n > 0.3) {
     // if |z| > 0.5, use the approx based on y = (1-z)
@@ -93,7 +92,7 @@ function leeStart(x, y) {
   let rot, u;
   for (const r of complexRoots3) {
     const v = complexSub([w1, 0], complexDivide([x, y], complexMul(r, r)));
-    if (!u || complexNorm(v) < complexNorm(u)) (rot = r), (u = v);
+    if (!u || norm(...v) < norm(...u)) (rot = r), (u = v);
   }
   const s = complexDivide(u, [G0[0], 0]); // √y
   const z = complexDivide(complexSub([1, 0], complexMul(s, s)), rot);

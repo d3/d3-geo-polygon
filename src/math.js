@@ -5,7 +5,6 @@ export const ceil = Math.ceil;
 export const cos = Math.cos;
 export const exp = Math.exp;
 export const floor = Math.floor;
-export const hypot = Math.hypot;
 export const log = Math.log;
 export const max = Math.max;
 export const min = Math.min;

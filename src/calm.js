@@ -6,7 +6,7 @@
 import {geoInterpolate as interpolate, geoProjectionMutator as projectionMutator} from "d3-geo";
 import {cartesian, cartesianDot as dot, sphericalDegrees} from "./cartesian.js";
 import clipPolygon from "./clip/polygon.js";
-import {abs, asin, atan2, degrees, epsilon, floor, hypot, max, min, radians, round, sqrt} from "./math.js";
+import {abs, asin, atan2, degrees, epsilon, floor, max, min, norm, radians, round, sqrt} from "./math.js";
 import {leeRaw, w1} from "./tetrahedralLee.js";
 
 // The side and the height of the triangles of Lee’s projection.
@@ -122,7 +122,7 @@ function clipCalm(shift) {
 
     // the distance from the part [y0, y1] of the side to the nearest vertex
     const distance = (y0, y1) =>
-      min(...dx.map((d, n) => hypot(d, n % 2 ? y0 + height / 2 : height / 2 - y1)));
+      min(...dx.map((d, n) => norm(d, n % 2 ? y0 + height / 2 : height / 2 - y1)));
 
     // Near a vertex, the projection varies on the scale of the distance to the
     // vertex, and an arc can stray from the side away from its midpoint.
