@@ -13,7 +13,7 @@
  */
 import {geoCentroid, geoProjection, geoRotation} from "d3-geo";
 import {cartesian, cartesianCross, cartesianDegrees, cartesianDot, cartesianNormalize, spherical} from "./cartesian.js";
-import {abs, acos, atan, atan2, cos, floor, hypot, min, pi, sin, sqrt, tan} from "./math.js";
+import {abs, acos, atan, atan2, cos, floor, min, norm, pi, sin, sqrt, tan} from "./math.js";
 
 const epsilon = 1e-14;
 
@@ -34,7 +34,7 @@ function snyderEqualAreaCore(vertices) {
   // midpoint C of an edge. The angle at A is 90° − θ. The angle at B is G.
   const sector = 2 * pi / n; // from vertex to vertex, 2 (90° − θ)
   const theta = pi / 2 - pi / n;
-  const g = atan2(hypot(...n0), d); // the arc AB
+  const g = atan2(norm(...n0), d); // the arc AB
   const G = atan(1 / (cos(g) * tan(pi / n))); // Napier: cos g = cot A cot G
 
   const cotTheta = 1 / tan(theta);
@@ -142,7 +142,7 @@ function snyderEqualAreaCore(vertices) {
     const versine = 2 * s * s;
     const numerator = sinG * sinArea - cosG * versine;
     const denominator = sinG * (1 - versine) - cosG * sinArea - sinGCosR;
-    const length = hypot(numerator, denominator);
+    const length = norm(numerator, denominator);
     const sinAzimuth = numerator / length;
     const cosAzimuth = denominator / length;
 
@@ -178,7 +178,7 @@ export default function(face) {
 
   // The direction of the first corner as seen from the centre [1, 0, 0]: the
   // sine and cosine of its azimuth. The core has the first corner straight up.
-  const [, east, north] = vertices[0], length = hypot(east, north);
+  const [, east, north] = vertices[0], length = norm(east, north);
   const sinA = east / length, cosA = north / length;
 
   const forward = (lambda, phi) => {

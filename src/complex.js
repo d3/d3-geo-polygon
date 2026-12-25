@@ -39,10 +39,6 @@ export function complexNorm2(a) {
   return a[0] * a[0] + a[1] * a[1];
 }
 
-export function complexNorm(a) {
-  return sqrt(complexNorm2(a));
-}
-
 export function complexLogHypot(a, b) {
   const _a = abs(a);
   const _b = abs(b);
